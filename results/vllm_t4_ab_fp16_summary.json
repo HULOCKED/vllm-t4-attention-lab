@@ -1,0 +1,24 @@
+{
+  "source": "user-pasted cloud notebook output",
+  "gpu": "Tesla T4",
+  "driver": "580.82.07",
+  "cuda_runtime": "13.0",
+  "torch": "2.13.0+cu130",
+  "vllm": "0.32.0",
+  "dtype": "float16",
+  "raw_samples_available": false,
+  "results": [
+    {"rows": 1, "hidden_size": 3072, "vllm_us": 24.51, "triton_us": 49.17, "vllm_over_triton": 0.499, "x_max_abs_error": 0.00390625, "residual_max_abs_error": 0.0},
+    {"rows": 32, "hidden_size": 3072, "vllm_us": 23.34, "triton_us": 45.52, "vllm_over_triton": 0.513, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 128, "hidden_size": 3072, "vllm_us": 31.06, "triton_us": 48.08, "vllm_over_triton": 0.646, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 512, "hidden_size": 3072, "vllm_us": 67.58, "triton_us": 92.35, "vllm_over_triton": 0.732, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 1, "hidden_size": 4096, "vllm_us": 22.64, "triton_us": 49.07, "vllm_over_triton": 0.461, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 32, "hidden_size": 4096, "vllm_us": 43.01, "triton_us": 95.20, "vllm_over_triton": 0.452, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 128, "hidden_size": 4096, "vllm_us": 50.88, "triton_us": 55.12, "vllm_over_triton": 0.923, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 512, "hidden_size": 4096, "vllm_us": 85.97, "triton_us": 108.56, "vllm_over_triton": 0.792, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 1, "hidden_size": 6144, "vllm_us": 24.24, "triton_us": 47.04, "vllm_over_triton": 0.515, "x_max_abs_error": 0.00390625, "residual_max_abs_error": 0.0},
+    {"rows": 32, "hidden_size": 6144, "vllm_us": 24.58, "triton_us": 46.64, "vllm_over_triton": 0.527, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 128, "hidden_size": 6144, "vllm_us": 41.33, "triton_us": 53.06, "vllm_over_triton": 0.779, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0},
+    {"rows": 512, "hidden_size": 6144, "vllm_us": 138.91, "triton_us": 147.04, "vllm_over_triton": 0.945, "x_max_abs_error": 0.0078125, "residual_max_abs_error": 0.0}
+  ]
+}

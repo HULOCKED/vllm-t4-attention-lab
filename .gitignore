@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.triton/
+triton_cache/
+torch_compile_cache/
+model_cache/
+models/
+profiling_outputs/
+*.nsys-rep
+*.ncu-rep
+*.sqlite
+*.log

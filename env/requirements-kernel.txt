@@ -1,0 +1,5 @@
+# Install torch from the official CUDA 11.8 index first:
+# python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118
+numpy==2.2.6
+torch==2.7.1
+triton==3.3.1
