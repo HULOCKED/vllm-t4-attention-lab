@@ -1,5 +1,7 @@
 # 2026-11-04 当前接续点
 
+**最新状态：核心实验已推送个人仓库。** 用户完成Git Credential Manager登录后，确认上传；`3f30828b712837c41393eb4a85bfb3bf48a241c5`已推送到 `HULOCKED/vllm-t4-attention-lab` 的main，并用ls-remote核验一致。下文等待仓库创建/认证/推送的文字均为操作历史，不再是阻塞。本轮接续只整理首页、历史索引及核心代码导读，不增加GPU实验，也不修改冻结实验脚本或归档。新增文档尚待本地评审与后续同步；没有上游PR。
+
 用户要求持续自主推进，除 GPU 额度耗尽或真实需要用户参与外不要停下等“继续”。不要把一个子实验 PASS 当作整项工作结束。
 
 当前 Colab T4 已恢复。内置浏览器 id2、tab1；只用网页 DOM，不操作桌面。
@@ -45,6 +47,6 @@
 
 最新本地入口 `scripts/verify_project_evidence.py` 已实际运行：HTTP、Triton算子、PTX、CUDA算子、原生引擎、SASS六条主线全部离线复核，最终 `EVIDENCE_VERIFIED_WITH_PERFORMANCE_LIMITATION` 保留q128漂移。导读 `docs/project_guide.md`，讨论草稿已更新Nov4结果但未发送。`scripts/prepare_local_review.py`用于本地审阅快照，不commit、不上传。
 
-用户随后提供目标 `https://github.com/HULOCKED/vllm-t4-attention-lab`，本地已配置origin。只读 `ls-remote` 因无凭据失败，尚未核验远端是否为空或可见性；不能把失败理解为仓库不存在。没有推送授权。当前GPU未见额度告警，实验进程均已结束，无需继续消耗GPU。接续为核对待提交内容、准备具体本地提交；GitHub登录需要用户完成，之后核验远端再请求最终推送授权。不要停止不依赖用户的工作。
+用户提供目标 `https://github.com/HULOCKED/vllm-t4-attention-lab` 后，首次只读访问因无凭据失败；随后用户完成登录，空仓库核验及推送预演成功，并明确确认上传。核心提交3f30828已经推送main且核验一致。当前无需重跑GPU实验；接续为本地文档整理、代码学习和人工审阅，新增文档的同步尚未执行。不要把早期认证失败重新当成当前阻塞。
 
 工具路径已确认：`/content/vllm_upstream_be09292/.venv/lib/python3.12/site-packages/triton/backends/nvidia/bin/cuobjdump` 及 `nvdisasm`；PATH还有 `/usr/local/cuda/bin` 对应工具。已编译模块位于 `/root/.cache/flashinfer/0.7.2.post1/75/cached_ops/batch_prefill_with_kv_cache_dtype_q_f16_dtype_kv_f16_dtype_o_f16_dtype_idx_i32_head_dim_qk_64_head_dim_vo_64_posenc_0_use_swa_False_use_logits_cap_False_f16qk_False_kv_stride_equal/`。

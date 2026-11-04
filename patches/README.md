@@ -1,5 +1,7 @@
 # SM75 Attention 实验补丁
 
+当前主线请先看 [vllm_be09292f0_sm75_attention_warps2.patch](vllm_be09292f0_sm75_attention_warps2.patch)：它对应固定上游官方wheel中实际验证的候选。[核心代码导读](../docs/core_code_walkthrough.md)解释条件、启动配置和验证方法。以下0.32.0版本及各阶段评审记录保留作历史依据；“尚未提交上游PR”与“已上传个人仓库”是不同状态。
+
 `vllm_0.32.0_sm75_attention_warps2_experiment.patch` 是 Colab A/B/A 中**实际测试的 B 版本**与原版之间的精确差异。它保留了实验用的首次命中日志，没有将未测过的清理版冒充已验证版本。
 
 目标文件：`vllm/v1/attention/ops/triton_unified_attention.py`。

@@ -1,5 +1,7 @@
 # T4 Attention 的编译器根因：实际 PTX 检查
 
+本页保留2026-11-03的代码生成证据和当时CUDA编译失败进度。后续CUDA算子、原生引擎与实际SASS验证已完成，见[2026-11-04对照报告](t4_attention_flashinfer_20261104_summary.md)；下文“尚无CUDA性能结论”仅描述本轮历史范围。
+
 在已经验证的上游官方 wheel 环境中，原版和 2-warp 候选的实际 `kernel_unified_attention` 均没有生成 Tensor Core 的 `mma.sync` / `wmma.mma` 指令，使用的是 FP32 FMA。一个相同 FP16 `tl.dot` 的控制探针，在 SM75 生成 FMA，而只改变编译目标为 SM80 后生成 `mma.sync`。**SM80 控制仅编译，未在 T4 执行。**
 
 这补充了之前分析的本质：2 warps 优化了当前 FMA 路径的执行配置，但没有恢复 Tensor Core 矩阵乘。此前 28.7% 的服务收益是相对于固定原版的有效实测结果，不能因此推断已经接近 T4 的最优 Attention 性能。

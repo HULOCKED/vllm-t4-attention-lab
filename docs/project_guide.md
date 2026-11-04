@@ -2,6 +2,8 @@
 
 项目已经完成一条具体的分析与优化闭环：先用真实服务 profiling 排除收益有限的 RMSNorm/GEMV 候选，定位 Prefill Attention，再实现带适用条件的 Triton 线程束策略，验证正确性、单算子与 HTTP 延迟，最后追到编译指令并用成熟 CUDA 后端对照。
 
+理解具体实现请接着读[核心代码导读](core_code_walkthrough.md)；各阶段探索记录保存在[实验历史](experiment_history.md)，历史页中的“下一步”不代表当前任务状态。
+
 ## 核心问题和改动
 
 ```mermaid
@@ -74,6 +76,6 @@ GPU包装单元格内嵌冻结bundle并核验哈希；先按其前置检查准�
 
 ## 接下来需要完成的事
 
-GPU证据已经足以支持上述有限结论，下一步是人工理解并审阅补丁、复现实验入口，然后整理个人GitHub仓库。用户已提供目标 [HULOCKED/vllm-t4-attention-lab](https://github.com/HULOCKED/vllm-t4-attention-lab)，本地已配置origin；远端内容和访问权限尚待登录核验。当前没有推送或上游PR，确认具体发布范围后再推送。
+核心实验初版已于2026-11-04推送到 [HULOCKED/vllm-t4-attention-lab](https://github.com/HULOCKED/vllm-t4-attention-lab) 的main分支，核验提交为 `3f30828`。个人仓库上传已完成，尚未提交或合并上游PR。下一步是理解并人工审阅补丁；没有必要为重复已有数字继续消耗免费GPU额度。
 
 若准备向上游提代码，需先与维护者确认这种模型专用策略是否有价值和合适的集成位置，再对最终版本补官方回归覆盖、独立会话复测和人工审阅。已有证据没有覆盖所有dtype、GPU、量化、split-K、真实chunked-prefill调度或完整模型质量评测；不把实验补丁直接称为生产通用优化。
