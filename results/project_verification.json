@@ -1,0 +1,32 @@
+{
+  "status": "EVIDENCE_VERIFIED_WITH_PERFORMANCE_LIMITATION",
+  "checks": [
+    {
+      "study": "warp_http",
+      "status": "PASS"
+    },
+    {
+      "study": "warp_kernel",
+      "status": "PASS"
+    },
+    {
+      "study": "triton_ptx",
+      "status": "PASS"
+    },
+    {
+      "study": "cuda_kernel",
+      "status": "PASS"
+    },
+    {
+      "study": "cuda_engine",
+      "status": "PASS"
+    },
+    {
+      "study": "cuda_sass",
+      "status": "PASS"
+    }
+  ],
+  "gpu_required": false,
+  "archived_code_executed": false,
+  "limitation": "Native CUDA engine q128 A2/A1 baseline drift exceeds 10%; no stable q128 performance claim. Other scope limits remain in reports."
+}

@@ -1,0 +1,52 @@
+{
+  "status": "PASS",
+  "archive_sha256": "f64aa69b893fb1b34bd002b880d0dc49ae3535355b68d24f835e12ea2f50b164",
+  "archive_bytes": 118847,
+  "files_verified": 16,
+  "nested_hashes_verified": 15,
+  "kernels": {
+    "attention_baseline": {
+      "mma_sync": 0,
+      "wmma_mma": 0,
+      "fma_f32": 518,
+      "ptx_sha256": "f0f8db81e784018293d85f9dbce06dd1b04a951963b3ea1600d48a0c7ff9768e",
+      "num_warps": 4,
+      "registers": 210,
+      "shared_bytes": 12288,
+      "max_abs_error": 0.0010135173797607422,
+      "scaled_error": 0.13219521939754486
+    },
+    "attention_warps2": {
+      "mma_sync": 0,
+      "wmma_mma": 0,
+      "fma_f32": 1036,
+      "ptx_sha256": "1b8887470c45f1dd1792d4bf8738c7493eb989631d924065139a9a49092c1ca4",
+      "num_warps": 2,
+      "registers": 236,
+      "shared_bytes": 12288,
+      "max_abs_error": 0.0010135173797607422,
+      "scaled_error": 0.13219521939754486
+    },
+    "dot_sm75_executed": {
+      "mma_sync": 0,
+      "wmma_mma": 0,
+      "fma_f32": 64,
+      "ptx_sha256": "939abfb5d9d75c5e669d6885f33feeb4d223f4a1368197a0a675a4d3d7e0831e",
+      "num_warps": 4,
+      "registers": 80,
+      "shared_bytes": 2048
+    },
+    "dot_sm80_compile_only": {
+      "mma_sync": 2,
+      "wmma_mma": 0,
+      "fma_f32": 0,
+      "ptx_sha256": "70274ad8bd1878e2ebcbac02df559c5a7e69ee99413046f2769e228dd46cff86",
+      "num_warps": 4,
+      "registers": null,
+      "shared_bytes": 2048
+    }
+  },
+  "instruction_counts": "static PTX occurrences, not dynamically executed FLOPs",
+  "sm80_execution": false,
+  "installed_source_unchanged": true
+}

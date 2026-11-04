@@ -1,0 +1,36 @@
+diff --git a/vllm/v1/attention/ops/triton_unified_attention.py b/vllm/v1/attention/ops/triton_unified_attention.py
+--- a/vllm/v1/attention/ops/triton_unified_attention.py
++++ b/vllm/v1/attention/ops/triton_unified_attention.py
+@@ -951,6 +951,32 @@
+     launch_num_warps: int | None = None
+     launch_num_stages: int | None = None
+ 
++    # Experiment: SM75 FP16 Qwen-shaped single-sequence causal prefill only.
++    _t4_warps2_prefill = (
++        num_query_heads == 14 and num_kv_heads == 2 and head_size == 64
++        and num_seqs == 1 and 128 <= max_seqlen_q <= 2001
++        and block_size in (16, 32)
++        and q.dtype == torch.float16 and k.dtype == torch.float16
++        and v.dtype == torch.float16 and out.dtype == torch.float16
++        and use_causal and not use_per_seq_causal
++        and window_size == (-1, -1) and softcap == 0
++        and alibi_slopes is None and qq_bias is None and sinks is None
++        and mm_prefix_range is None and rswa_window is None
++        and kv_quant_mode == KVQuantMode.NONE and output_scale is None
++        and chunk_lookback == -1 and not use_td
++        and q.device.type == "cuda"
++        and torch.cuda.get_device_capability(q.device) == (7, 5)
++    )
++    if _t4_warps2_prefill:
++        launch_num_warps = 2
++        _key = (max_seqlen_q, block_size, q.stride(), k.stride(), v.stride())
++        _seen = globals().setdefault("_t4_warps2_seen", set())
++        if _key not in _seen:
++            logger.info("T4_WARPS2_PREFILL_ACTIVE qlen=%s block=%s q_stride=%s k_stride=%s v_stride=%s",
++                        *_key)
++            _seen.add(_key)
++
++
+     # head_size 256 with many query rows per sequence (e.g. diffusion-gemma
+     # bidirectional canvas passes) is prefill-shaped, but the decode-oriented
+     # defaults (BLOCK_Q=8, TILE=32, 4 warps) under-tile it. A wider KV tile +

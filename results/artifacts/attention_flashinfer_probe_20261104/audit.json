@@ -1,0 +1,268 @@
+{
+  "status": "PASS",
+  "archive_sha256": "3bf264f2018bfb1dae9c5262352c83ea8bc6eaa8f16027f0d4f3844d3821b36d",
+  "files_verified": 11,
+  "nested_hashes_verified": 10,
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "flashinfer-python": "0.7.2.post1",
+    "nvidia-cuda-nvcc": "13.4.92"
+  },
+  "toolchain": {
+    "status": "PASS",
+    "pins": [
+      "nvidia-cuda-nvcc==13.0.88",
+      "nvidia-cuda-crt==13.0.88",
+      "nvidia-nvvm==13.0.88",
+      "nvidia-cuda-runtime==13.0.96",
+      "nvidia-cuda-cccl==13.0.85"
+    ],
+    "target": "/content/cuda_toolchain_130",
+    "cuda_home": "/content/cuda_toolchain_130/nvidia/cu13",
+    "nvcc_version": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0\n",
+    "compile_returncode": 0,
+    "compile_stdout": "",
+    "compile_stderr": "",
+    "install_output": "Using CPython 3.12.3 interpreter at: vllm_upstream_be09292/.venv/bin/python\nResolved 5 packages in 85ms\nPrepared 4 packages in 1.93s\nInstalled 5 packages in 32ms\n + nvidia-cuda-cccl==13.0.85\n + nvidia-cuda-crt==13.0.88\n + nvidia-cuda-nvcc==13.0.88\n + nvidia-cuda-runtime==13.0.96\n + nvidia-nvvm==13.0.88\n",
+    "sm75_cubin_sha256": "a14738b316864af8acb5e5891048fb5f58c2bca1bd189372544883fc5ffe4da1",
+    "link_layout": {
+      "runtime_library": "/content/cuda_toolchain_130/nvidia/cu13/lib/libcudart.so.13",
+      "link": "/content/cuda_toolchain_130/nvidia/cu13/lib64/libcudart.so",
+      "command": [
+        "g++",
+        "-shared",
+        "-fPIC",
+        "/tmp/cuda130_link_probe_185tzc0m/probe.cpp",
+        "-L/content/cuda_toolchain_130/nvidia/cu13/lib64",
+        "-L/content/cuda_toolchain_130/nvidia/cu13/lib64/stubs",
+        "-Wl,--no-as-needed",
+        "-lcudart",
+        "-lcuda",
+        "-o",
+        "/tmp/cuda130_link_probe_185tzc0m/probe.so"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "gpu": "Tesla T4",
+  "installed_source_unchanged": true,
+  "timing_samples": 42,
+  "jobs": [
+    {
+      "q": 128,
+      "page_size": 16,
+      "backend": "fa2",
+      "planning_in_timing": false,
+      "correctness": {
+        "baseline": {
+          "max_abs_error": 0.0009491443634033203,
+          "max_scaled_error": 0.1476314514875412
+        },
+        "warps2": {
+          "max_abs_error": 0.0009491443634033203,
+          "max_scaled_error": 0.1476314514875412
+        },
+        "flashinfer_fa2": {
+          "max_abs_error": 0.0009491443634033203,
+          "max_scaled_error": 0.1476314514875412
+        }
+      },
+      "timings": {
+        "orders": [
+          [
+            "warps2",
+            "flashinfer_fa2",
+            "baseline"
+          ],
+          [
+            "warps2",
+            "flashinfer_fa2",
+            "baseline"
+          ],
+          [
+            "warps2",
+            "flashinfer_fa2",
+            "baseline"
+          ],
+          [
+            "flashinfer_fa2",
+            "warps2",
+            "baseline"
+          ],
+          [
+            "warps2",
+            "baseline",
+            "flashinfer_fa2"
+          ],
+          [
+            "flashinfer_fa2",
+            "warps2",
+            "baseline"
+          ],
+          [
+            "flashinfer_fa2",
+            "warps2",
+            "baseline"
+          ]
+        ],
+        "variants": {
+          "baseline": {
+            "samples_us": [
+              214.60600197315216,
+              212.6159965991974,
+              214.0199989080429,
+              214.86200392246246,
+              214.78599309921265,
+              213.69199454784393,
+              214.16999399662018
+            ],
+            "median_us": 214.16999399662018,
+            "min_us": 212.6159965991974,
+            "max_us": 214.86200392246246,
+            "paired_speedup_median": 1.0
+          },
+          "warps2": {
+            "samples_us": [
+              121.52399867773056,
+              120.47000229358673,
+              120.96600234508514,
+              121.50000035762787,
+              121.84000015258789,
+              121.29999697208405,
+              120.81599980592728
+            ],
+            "median_us": 121.29999697208405,
+            "min_us": 120.47000229358673,
+            "max_us": 121.84000015258789,
+            "paired_speedup_median": 1.765955731445817
+          },
+          "flashinfer_fa2": {
+            "samples_us": [
+              31.800001859664917,
+              28.769999742507935,
+              28.704000636935234,
+              28.696000576019287,
+              28.761999681591988,
+              28.680000454187393,
+              28.65000069141388
+            ],
+            "median_us": 28.704000636935234,
+            "min_us": 28.65000069141388,
+            "max_us": 31.800001859664917,
+            "paired_speedup_median": 7.456103475438542
+          }
+        }
+      }
+    },
+    {
+      "q": 964,
+      "page_size": 16,
+      "backend": "fa2",
+      "planning_in_timing": false,
+      "correctness": {
+        "baseline": {
+          "max_abs_error": 0.000896453857421875,
+          "max_scaled_error": 0.12338124960660934
+        },
+        "warps2": {
+          "max_abs_error": 0.000896453857421875,
+          "max_scaled_error": 0.12338124960660934
+        },
+        "flashinfer_fa2": {
+          "max_abs_error": 0.000896453857421875,
+          "max_scaled_error": 0.12338124960660934
+        }
+      },
+      "timings": {
+        "orders": [
+          [
+            "warps2",
+            "baseline",
+            "flashinfer_fa2"
+          ],
+          [
+            "baseline",
+            "flashinfer_fa2",
+            "warps2"
+          ],
+          [
+            "baseline",
+            "flashinfer_fa2",
+            "warps2"
+          ],
+          [
+            "flashinfer_fa2",
+            "baseline",
+            "warps2"
+          ],
+          [
+            "warps2",
+            "flashinfer_fa2",
+            "baseline"
+          ],
+          [
+            "warps2",
+            "flashinfer_fa2",
+            "baseline"
+          ],
+          [
+            "flashinfer_fa2",
+            "baseline",
+            "warps2"
+          ]
+        ],
+        "variants": {
+          "baseline": {
+            "samples_us": [
+              3249.337911605835,
+              2910.896062850952,
+              2825.7339000701904,
+              2814.4519329071045,
+              2822.848081588745,
+              2814.2380714416504,
+              2817.4939155578613
+            ],
+            "median_us": 2822.848081588745,
+            "min_us": 2814.2380714416504,
+            "max_us": 3249.337911605835,
+            "paired_speedup_median": 1.0
+          },
+          "warps2": {
+            "samples_us": [
+              1982.6979637145996,
+              1730.6499481201172,
+              1699.794054031372,
+              1727.3279428482056,
+              1716.42005443573,
+              1710.4500532150269,
+              1727.5240421295166
+            ],
+            "median_us": 1727.3279428482056,
+            "min_us": 1699.794054031372,
+            "max_us": 1982.6979637145996,
+            "paired_speedup_median": 1.6446137845416584
+          },
+          "flashinfer_fa2": {
+            "samples_us": [
+              114.55599963665009,
+              99.0080013871193,
+              98.47400337457657,
+              98.56999665498734,
+              98.27200323343277,
+              97.97199815511703,
+              98.75600039958954
+            ],
+            "median_us": 98.56999665498734,
+            "min_us": 97.97199815511703,
+            "max_us": 114.55599963665009,
+            "paired_speedup_median": 28.695227199422682
+          }
+        }
+      }
+    }
+  ]
+}

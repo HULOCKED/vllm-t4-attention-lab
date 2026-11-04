@@ -1,0 +1,74 @@
+{
+  "status": "PASS",
+  "archive_sha256": "95cc621aff713f58f7ac8a3ca3779fe2b91f667bee5bef4e37bb1ad595d78e76",
+  "files_verified": 15,
+  "timed_requests": 144,
+  "metric": "warm synchronous LLM.generate wall time, one output token, concurrency=1; no HTTP",
+  "source_restored": true,
+  "output_check": {
+    "token_ids_match": true,
+    "max_selected_logprob_error": 0.0024442970752716064,
+    "atol": 0.01
+  },
+  "logs": {
+    "A1_triton": {
+      "timed_jit_warning": false,
+      "timed_error": false
+    },
+    "B_flashinfer": {
+      "timed_jit_warning": false,
+      "timed_error": false
+    },
+    "A2_triton": {
+      "timed_jit_warning": false,
+      "timed_error": false
+    }
+  },
+  "summary": [
+    {
+      "q": 128,
+      "medians_ms": {
+        "A1_triton": 26.7771525,
+        "B_flashinfer": 21.0217165,
+        "A2_triton": 30.548836
+      },
+      "speedup": 1.363494472489913,
+      "baseline_drift": 1.1408545400785242,
+      "latency_reduction_percent": 26.659035282051867
+    },
+    {
+      "q": 512,
+      "medians_ms": {
+        "A1_triton": 42.8078025,
+        "B_flashinfer": 28.873371499999998,
+        "A2_triton": 45.102987999999996
+      },
+      "speedup": 1.5223506285021131,
+      "baseline_drift": 1.0536160551572344,
+      "latency_reduction_percent": 34.31211041151996
+    },
+    {
+      "q": 964,
+      "medians_ms": {
+        "A1_triton": 105.6975975,
+        "B_flashinfer": 44.27655,
+        "A2_triton": 109.830678
+      },
+      "speedup": 2.4338874133147232,
+      "baseline_drift": 1.039102880271238,
+      "latency_reduction_percent": 58.913465161558356
+    },
+    {
+      "q": 2001,
+      "medians_ms": {
+        "A1_triton": 348.243808,
+        "B_flashinfer": 88.98400950000001,
+        "A2_triton": 362.837739
+      },
+      "speedup": 3.995558027760032,
+      "baseline_drift": 1.0419072232290776,
+      "latency_reduction_percent": 74.97220680935487
+    }
+  ],
+  "baseline_drift_within_10_percent": false
+}

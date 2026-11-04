@@ -1,0 +1,777 @@
+{
+  "archive_sha256": "7b1786c325e68974cf5a0fc63802284b547a37ce538f0260ec15e7c9af593f5b",
+  "archive_bytes": 265818,
+  "files_verified": 23,
+  "nested_hashes_verified": 22,
+  "local_tested_scripts_verified": [
+    "benchmarks/bench_attention_e2e.py",
+    "benchmarks/bench_attention_e2e_clean.py",
+    "benchmarks/bench_attention_warps.py",
+    "benchmarks/probe_attention_policy.py",
+    "kernels/attention_sm75_policy.py"
+  ],
+  "source_sha256": "a1d13e015969ce0b80a1024ba9e9703bfa50481cd9aa7d8f893f6cc955e657a1",
+  "candidate_sha256": "97ad1c1e80c912818edaa8035892a0b70477d06218985ef429ae74d45d31ddf4",
+  "packages": {
+    "vllm": "0.32.0",
+    "torch": "2.13.0+cu130",
+    "triton": "3.7.1",
+    "transformers": "5.19.0"
+  },
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "preflight": {
+    "status": "PASS",
+    "cases": [
+      {
+        "name": "prefill128",
+        "spec": [
+          [
+            128,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            65,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009672641754150391,
+          "max_scaled_error": 0.10618474334478378
+        }
+      },
+      {
+        "name": "prefill512",
+        "spec": [
+          [
+            512,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            257,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009784698486328125,
+          "max_scaled_error": 0.11482318490743637
+        }
+      },
+      {
+        "name": "prefill964",
+        "spec": [
+          [
+            964,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            483,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0010135173797607422,
+          "max_scaled_error": 0.13219521939754486
+        }
+      },
+      {
+        "name": "prefill2001",
+        "spec": [
+          [
+            2001,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            1001,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0010755062103271484,
+          "max_scaled_error": 0.09794136136770248
+        }
+      },
+      {
+        "name": "prefill_page32",
+        "spec": [
+          [
+            964,
+            0
+          ]
+        ],
+        "page_size": 32,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            483,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009768009185791016,
+          "max_scaled_error": 0.09938711673021317
+        }
+      },
+      {
+        "name": "short_prefill_fallback",
+        "spec": [
+          [
+            64,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 4,
+        "launch": {
+          "num_warps": 4,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            33,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.000858306884765625,
+          "max_scaled_error": 0.1132722720503807
+        }
+      },
+      {
+        "name": "decode_2d_fallback",
+        "spec": [
+          [
+            1,
+            127
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 4,
+        "launch": {
+          "num_warps": 4,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            1,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0001271665096282959,
+          "max_scaled_error": 0.04036050662398338
+        }
+      },
+      {
+        "name": "multi_sequence_fallback",
+        "spec": [
+          [
+            128,
+            0
+          ],
+          [
+            128,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 4,
+        "launch": {
+          "num_warps": 4,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            130,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009205341339111328,
+          "max_scaled_error": 0.126652330160141
+        }
+      }
+    ],
+    "source_sha256": "97ad1c1e80c912818edaa8035892a0b70477d06218985ef429ae74d45d31ddf4",
+    "gpu": "Tesla T4"
+  },
+  "source_restored": true,
+  "independent_session_flag": false,
+  "phases": {
+    "A1_baseline": {
+      "timed_samples": 48,
+      "attention_calls": 24,
+      "attention_resources": {
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "registers_per_thread": 200,
+        "shared_bytes": 12288,
+        "static_occupancy": {
+          "activeBlocksPerMultiprocessor": 2,
+          "limitingFactors": "REGS",
+          "blockLimitRegs": 2,
+          "blockLimitSharedMem": 5,
+          "blockLimitWarps": 8,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 25600,
+          "allocatedSharedMemPerBlock": 12288
+        },
+        "estimated_occupancy_percent": 25
+      },
+      "log_audit": {
+        "completed_http_posts": 74,
+        "status_counts": {
+          "200": 74
+        },
+        "jit_events": [
+          {
+            "line": 228,
+            "completed_requests": 0,
+            "region": "warmup_or_decode_smoke",
+            "text": "(EngineCore pid=27222) WARNING 11-01 09:13:57 [jit_monitor.py:140] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+          }
+        ],
+        "error_events": [
+          {
+            "line": 436,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906] AsyncLLM output_handler failed."
+          },
+          {
+            "line": 437,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906] Traceback (most recent call last):"
+          },
+          {
+            "line": 438,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906]   File \"/content/vllm-env/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 849, in output_handler"
+          },
+          {
+            "line": 439,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906]     outputs = await engine_core.get_output_async()"
+          },
+          {
+            "line": 440,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+          },
+          {
+            "line": 441,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906]   File \"/content/vllm-env/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1235, in get_output_async"
+          },
+          {
+            "line": 442,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906]     raise self._format_exception(outputs) from None"
+          },
+          {
+            "line": 443,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27032) ERROR 11-01 09:14:07 [async_llm.py:906] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause."
+          }
+        ],
+        "timed_jit_events": [],
+        "timed_error_events": [],
+        "region_method": "server-log order relative to POST response counts; not absolute request timestamps"
+      }
+    },
+    "B_warps2": {
+      "timed_samples": 48,
+      "attention_calls": 24,
+      "attention_resources": {
+        "block": [
+          64,
+          1,
+          1
+        ],
+        "registers_per_thread": 233,
+        "shared_bytes": 12288,
+        "static_occupancy": {
+          "activeBlocksPerMultiprocessor": 4,
+          "limitingFactors": "REGS",
+          "blockLimitRegs": 4,
+          "blockLimitSharedMem": 5,
+          "blockLimitWarps": 16,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 15360,
+          "allocatedSharedMemPerBlock": 12288
+        },
+        "estimated_occupancy_percent": 25
+      },
+      "log_audit": {
+        "completed_http_posts": 74,
+        "status_counts": {
+          "200": 74
+        },
+        "jit_events": [
+          {
+            "line": 219,
+            "completed_requests": 0,
+            "region": "warmup_or_decode_smoke",
+            "text": "(EngineCore pid=27958) WARNING 11-01 09:15:02 [jit_monitor.py:140] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+          }
+        ],
+        "error_events": [
+          {
+            "line": 427,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906] AsyncLLM output_handler failed."
+          },
+          {
+            "line": 428,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906] Traceback (most recent call last):"
+          },
+          {
+            "line": 429,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906]   File \"/content/vllm-env/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 849, in output_handler"
+          },
+          {
+            "line": 430,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906]     outputs = await engine_core.get_output_async()"
+          },
+          {
+            "line": 431,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+          },
+          {
+            "line": 432,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906]   File \"/content/vllm-env/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1235, in get_output_async"
+          },
+          {
+            "line": 433,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906]     raise self._format_exception(outputs) from None"
+          },
+          {
+            "line": 434,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=27865) ERROR 11-01 09:15:09 [async_llm.py:906] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause."
+          }
+        ],
+        "timed_jit_events": [],
+        "timed_error_events": [],
+        "region_method": "server-log order relative to POST response counts; not absolute request timestamps"
+      }
+    },
+    "A2_restored": {
+      "timed_samples": 48,
+      "attention_calls": 24,
+      "attention_resources": {
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "registers_per_thread": 200,
+        "shared_bytes": 12288,
+        "static_occupancy": {
+          "activeBlocksPerMultiprocessor": 2,
+          "limitingFactors": "REGS",
+          "blockLimitRegs": 2,
+          "blockLimitSharedMem": 5,
+          "blockLimitWarps": 8,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 25600,
+          "allocatedSharedMemPerBlock": 12288
+        },
+        "estimated_occupancy_percent": 25
+      },
+      "log_audit": {
+        "completed_http_posts": 74,
+        "status_counts": {
+          "200": 74
+        },
+        "jit_events": [
+          {
+            "line": 218,
+            "completed_requests": 0,
+            "region": "warmup_or_decode_smoke",
+            "text": "(EngineCore pid=28349) WARNING 11-01 09:16:01 [jit_monitor.py:140] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+          }
+        ],
+        "error_events": [
+          {
+            "line": 427,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906] AsyncLLM output_handler failed."
+          },
+          {
+            "line": 428,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906] Traceback (most recent call last):"
+          },
+          {
+            "line": 429,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906]   File \"/content/vllm-env/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 849, in output_handler"
+          },
+          {
+            "line": 430,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906]     outputs = await engine_core.get_output_async()"
+          },
+          {
+            "line": 431,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+          },
+          {
+            "line": 432,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906]   File \"/content/vllm-env/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1235, in get_output_async"
+          },
+          {
+            "line": 433,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906]     raise self._format_exception(outputs) from None"
+          },
+          {
+            "line": 434,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=28257) ERROR 11-01 09:16:12 [async_llm.py:906] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause."
+          }
+        ],
+        "timed_jit_events": [],
+        "timed_error_events": [],
+        "region_method": "server-log order relative to POST response counts; not absolute request timestamps"
+      }
+    }
+  },
+  "output_check": {
+    "token_ids_match": true,
+    "max_selected_logprob_abs_error": 0.0,
+    "includes_warmup_profile_and_decode_smoke": true,
+    "full_vocabulary_checked": false
+  },
+  "summary": [
+    {
+      "prompt_tokens": 128,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 26.126932,
+          "median_ms": 28.841366,
+          "p90_ms": 38.5636197,
+          "max_ms": 41.057192,
+          "sample_cv": 0.16420948949594352
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 26.574566,
+          "median_ms": 28.0695435,
+          "p90_ms": 32.9148036,
+          "max_ms": 36.827453,
+          "sample_cv": 0.1038716673297562
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 26.410184,
+          "median_ms": 27.6090995,
+          "p90_ms": 35.0170936,
+          "max_ms": 39.093754,
+          "sample_cv": 0.13872244652108776
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 28.841366,
+        "B_warps2": 28.0695435,
+        "A2_restored": 27.6090995
+      },
+      "baseline_ms": 28.22523275,
+      "speedup": 1.0055465543997892,
+      "latency_reduction_percent": 0.5515959828533257,
+      "baseline_drift_ratio": 0.9572743364513316
+    },
+    {
+      "prompt_tokens": 512,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 41.035148,
+          "median_ms": 42.290474,
+          "p90_ms": 45.4949138,
+          "max_ms": 47.001216,
+          "sample_cv": 0.04438282178391817
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 34.590587,
+          "median_ms": 36.588706,
+          "p90_ms": 37.6879642,
+          "max_ms": 37.864535,
+          "sample_cv": 0.03194534731818006
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 41.230422,
+          "median_ms": 42.4072,
+          "p90_ms": 44.0249077,
+          "max_ms": 47.129899,
+          "sample_cv": 0.03776544099884801
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 42.290474,
+        "B_warps2": 36.588706,
+        "A2_restored": 42.4072
+      },
+      "baseline_ms": 42.348837,
+      "speedup": 1.1574292077998058,
+      "latency_reduction_percent": 13.601627359920187,
+      "baseline_drift_ratio": 1.0027601014829013
+    },
+    {
+      "prompt_tokens": 964,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 99.131556,
+          "median_ms": 100.9297665,
+          "p90_ms": 103.2156952,
+          "max_ms": 103.33875,
+          "sample_cv": 0.01268154820675101
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 76.63209,
+          "median_ms": 79.107998,
+          "p90_ms": 80.8237464,
+          "max_ms": 84.949139,
+          "sample_cv": 0.027936261147108586
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 100.682209,
+          "median_ms": 102.29359500000001,
+          "p90_ms": 103.6587296,
+          "max_ms": 105.052332,
+          "sample_cv": 0.011439643549492362
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 100.9297665,
+        "B_warps2": 79.107998,
+        "A2_restored": 102.29359500000001
+      },
+      "baseline_ms": 101.61168075,
+      "speedup": 1.2844678581045625,
+      "latency_reduction_percent": 22.14674787770402,
+      "baseline_drift_ratio": 1.0135126489171062
+    },
+    {
+      "prompt_tokens": 2001,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 324.907594,
+          "median_ms": 327.85170700000003,
+          "p90_ms": 329.0361322,
+          "max_ms": 330.142557,
+          "sample_cv": 0.005280051496810927
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 231.273816,
+          "median_ms": 236.31730399999998,
+          "p90_ms": 240.05077219999998,
+          "max_ms": 245.511646,
+          "sample_cv": 0.01566228966734588
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 328.258095,
+          "median_ms": 332.0836585,
+          "p90_ms": 335.2773329,
+          "max_ms": 336.33966,
+          "sample_cv": 0.007453172956865538
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 327.85170700000003,
+        "B_warps2": 236.31730399999998,
+        "A2_restored": 332.0836585
+      },
+      "baseline_ms": 329.96768275,
+      "speedup": 1.3962908224020703,
+      "latency_reduction_percent": 28.381682099744975,
+      "baseline_drift_ratio": 1.01290812708808
+    }
+  ],
+  "by_case_summary": [
+    {
+      "case_id": "english_128",
+      "medians_ms": {
+        "A1_baseline": 26.848055000000002,
+        "B_warps2": 27.624494,
+        "A2_restored": 27.244450999999998
+      },
+      "speedup": 0.9790678156856014
+    },
+    {
+      "case_id": "english_512",
+      "medians_ms": {
+        "A1_baseline": 41.9950695,
+        "B_warps2": 36.214419500000005,
+        "A2_restored": 42.1427795
+      },
+      "speedup": 1.1616622627348754
+    },
+    {
+      "case_id": "english_964",
+      "medians_ms": {
+        "A1_baseline": 100.50564800000001,
+        "B_warps2": 78.455712,
+        "A2_restored": 102.09224449999999
+      },
+      "speedup": 1.2911608813135236
+    },
+    {
+      "case_id": "english_2001",
+      "medians_ms": {
+        "A1_baseline": 327.85170700000003,
+        "B_warps2": 235.731916,
+        "A2_restored": 334.0792435
+      },
+      "speedup": 1.4039909438906866
+    },
+    {
+      "case_id": "chinese_128",
+      "medians_ms": {
+        "A1_baseline": 28.170137,
+        "B_warps2": 28.951583499999998,
+        "A2_restored": 28.005394000000003
+      },
+      "speedup": 0.9701633591129827
+    },
+    {
+      "case_id": "chinese_512",
+      "medians_ms": {
+        "A1_baseline": 41.9654005,
+        "B_warps2": 36.775537,
+        "A2_restored": 42.0824355
+      },
+      "speedup": 1.1427139187661626
+    },
+    {
+      "case_id": "chinese_964",
+      "medians_ms": {
+        "A1_baseline": 100.83646300000001,
+        "B_warps2": 78.3696395,
+        "A2_restored": 101.9050585
+      },
+      "speedup": 1.2934953050281672
+    },
+    {
+      "case_id": "chinese_2001",
+      "medians_ms": {
+        "A1_baseline": 327.1538935,
+        "B_warps2": 235.3084905,
+        "A2_restored": 330.5879575
+      },
+      "speedup": 1.397616060522049
+    },
+    {
+      "case_id": "code_128",
+      "medians_ms": {
+        "A1_baseline": 31.8477905,
+        "B_warps2": 28.3308145,
+        "A2_restored": 27.889722499999998
+      },
+      "speedup": 1.0542851318305726
+    },
+    {
+      "case_id": "code_512",
+      "medians_ms": {
+        "A1_baseline": 43.915073,
+        "B_warps2": 36.456192,
+        "A2_restored": 43.655821
+      },
+      "speedup": 1.2010428022762225
+    },
+    {
+      "case_id": "code_964",
+      "medians_ms": {
+        "A1_baseline": 102.164279,
+        "B_warps2": 80.3154455,
+        "A2_restored": 103.156532
+      },
+      "speedup": 1.2782149792096964
+    },
+    {
+      "case_id": "code_2001",
+      "medians_ms": {
+        "A1_baseline": 326.60041950000004,
+        "B_warps2": 236.7105215,
+        "A2_restored": 332.0836585
+      },
+      "speedup": 1.3913282642149052
+    }
+  ],
+  "status": "PASS"
+}

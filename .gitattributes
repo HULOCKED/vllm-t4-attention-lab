@@ -1,0 +1,12 @@
+# Keep generated, source-hash-checked Linux patch files reproducible on Windows.
+patches/*.patch text eol=lf
+# Preserve exact bytes only for frozen GPU scripts checked against evidence.
+benchmarks/bench_attention*.py -text
+benchmarks/probe_attention_policy.py -text
+benchmarks/validate_attention_warps2.py -text
+kernels/attention_sm75_policy.py -text
+scripts/inspect_attention_codegen.py -text
+scripts/check_unified_attention.py -text
+# Archived reference sources and manifests also have recorded byte hashes.
+results/artifacts/** -text
+*.zip binary

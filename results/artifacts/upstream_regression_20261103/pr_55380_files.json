@@ -1,0 +1,50 @@
+[
+  {
+    "sha": "1442d1487c2ba74158cc48cea81752d0cdf4f4e3",
+    "filename": "tests/kernels/attention/test_attention_selector.py",
+    "status": "modified",
+    "additions": 30,
+    "deletions": 0,
+    "changes": 30,
+    "blob_url": "https://github.com/vllm-project/vllm/blob/bbe01ec84870cbd5641cb62948b585634c4cab3c/tests%2Fkernels%2Fattention%2Ftest_attention_selector.py",
+    "raw_url": "https://github.com/vllm-project/vllm/raw/bbe01ec84870cbd5641cb62948b585634c4cab3c/tests%2Fkernels%2Fattention%2Ftest_attention_selector.py",
+    "contents_url": "https://api.github.com/repos/vllm-project/vllm/contents/tests%2Fkernels%2Fattention%2Ftest_attention_selector.py?ref=bbe01ec84870cbd5641cb62948b585634c4cab3c",
+    "patch": "@@ -748,6 +748,36 @@ def test_fa4_hd256_mm_prefix_deselects_flash_attn():\n         )\n \n \n+@pytest.mark.parametrize(\n+    \"head_size,capability,supported\",\n+    [\n+        (256, DeviceCapability(7, 5), True),\n+        (512, DeviceCapability(7, 5), False),\n+        (512, DeviceCapability(8, 0), True),\n+    ],\n+)\n+def test_flashinfer_rejects_head_size_above_256_on_sm75(\n+    head_size, capability, supported\n+):\n+    \"\"\"SM75's 64 KiB opt-in smem ceiling cannot hold head_size > 256, so\n+    auto-selection must not pick FlashInfer for such models on Turing.\"\"\"\n+    pytest.importorskip(\"flashinfer\")\n+    from vllm.v1.attention.backends.flashinfer import FlashInferBackend\n+\n+    reason = FlashInferBackend.supports_combination(\n+        head_size=head_size,\n+        dtype=torch.float16,\n+        kv_cache_dtype=None,\n+        block_size=16,\n+        use_mla=False,\n+        has_sink=False,\n+        use_sparse=False,\n+        use_mm_prefix=False,\n+        device_capability=capability,\n+    )\n+    assert (reason is None) == supported\n+\n+\n @pytest.mark.skipif(\n     not current_platform.is_cuda()\n     or not current_platform.is_device_capability_family(100),"
+  },
+  {
+    "sha": "edd1fe62ef023433146e8953dea2b7d000f47bbf",
+    "filename": "vllm/utils/flashinfer.py",
+    "status": "modified",
+    "additions": 29,
+    "deletions": 0,
+    "changes": 29,
+    "blob_url": "https://github.com/vllm-project/vllm/blob/bbe01ec84870cbd5641cb62948b585634c4cab3c/vllm%2Futils%2Fflashinfer.py",
+    "raw_url": "https://github.com/vllm-project/vllm/raw/bbe01ec84870cbd5641cb62948b585634c4cab3c/vllm%2Futils%2Fflashinfer.py",
+    "contents_url": "https://api.github.com/repos/vllm-project/vllm/contents/vllm%2Futils%2Fflashinfer.py?ref=bbe01ec84870cbd5641cb62948b585634c4cab3c",
+    "patch": "@@ -154,6 +154,33 @@ def warn_if_flashinfer_kernels_missing() -> None:\n     )\n \n \n+@functools.cache\n+def has_flashinfer_jit_cache() -> bool:\n+    \"\"\"Return `True` if the flashinfer-jit-cache package is installed.\"\"\"\n+    return importlib.util.find_spec(\"flashinfer_jit_cache\") is not None\n+\n+\n+def warn_flashinfer_jit_cache_sm75() -> None:\n+    \"\"\"Warn on SM75 that the installed flashinfer-jit-cache lacks SM75 kernels.\n+\n+    The official flashinfer-jit-cache wheel dropped SM75 (Turing) kernels for\n+    package size, so on SM75 FlashInfer cannot load pre-built kernels and must\n+    JIT-compile them instead. Uninstalling flashinfer-jit-cache triggers that\n+    fallback. No-op off SM75 or when the package is not installed.\n+    \"\"\"\n+    if not current_platform.is_device_capability(75):\n+        return\n+    if not has_flashinfer_jit_cache():\n+        return\n+    logger.warning_once(\n+        \"flashinfer-jit-cache is installed but its wheel does not include \"\n+        \"SM75 (Turing) kernels, so FlashInfer cannot load pre-built kernels \"\n+        \"on this GPU. Uninstall it (pip uninstall flashinfer-jit-cache) so \"\n+        \"FlashInfer falls back to JIT compilation, which requires nvcc \"\n+        \"(bundled in the official vLLM image).\"\n+    )\n+\n+\n @functools.cache\n def has_flashinfer_bf16_gemm() -> bool:\n     \"\"\"Return whether FlashInfer exposes the BF16 dense GEMM API.\"\"\"\n@@ -1245,6 +1272,8 @@ def is_flashinfer_cudnn_fp8_prefill_attn_supported() -> bool:\n \n __all__ = [\n     \"has_flashinfer\",\n+    \"has_flashinfer_jit_cache\",\n+    \"warn_flashinfer_jit_cache_sm75\",\n     \"flashinfer_bf16_mm\",\n     \"has_flashinfer_bf16_gemm\",\n     \"is_flashinfer_bf16_gemm_supported\","
+  },
+  {
+    "sha": "fc13ef0a2faf3588e4aeaa53bb9cc4f3b0cdabd5",
+    "filename": "vllm/v1/attention/backends/flashinfer.py",
+    "status": "modified",
+    "additions": 9,
+    "deletions": 6,
+    "changes": 15,
+    "blob_url": "https://github.com/vllm-project/vllm/blob/bbe01ec84870cbd5641cb62948b585634c4cab3c/vllm%2Fv1%2Fattention%2Fbackends%2Fflashinfer.py",
+    "raw_url": "https://github.com/vllm-project/vllm/raw/bbe01ec84870cbd5641cb62948b585634c4cab3c/vllm%2Fv1%2Fattention%2Fbackends%2Fflashinfer.py",
+    "contents_url": "https://api.github.com/repos/vllm-project/vllm/contents/vllm%2Fv1%2Fattention%2Fbackends%2Fflashinfer.py?ref=bbe01ec84870cbd5641cb62948b585634c4cab3c",
+    "patch": "@@ -51,6 +51,7 @@\n     pin_host_range_buf,\n     supports_trtllm_attention,\n     use_trtllm_attention,\n+    warn_flashinfer_jit_cache_sm75,\n )\n from vllm.utils.gpu_sync_debug import gpu_sync_allowed\n from vllm.utils.math_utils import cdiv\n@@ -561,6 +562,8 @@ def supports_combination(\n                 return \"fa2 prefill misreads an NVFP4 KV cache at head_size 64\"\n             if has_sink:\n                 return \"the sink prefill wrapper cannot read an NVFP4 KV cache\"\n+        if device_capability == DeviceCapability(7, 5) and head_size > 256:\n+            return \"head_size > 256 not supported on SM75 (64 KiB smem)\"\n         return None\n \n     @classmethod\n@@ -570,12 +573,11 @@ def get_supported_head_sizes(cls) -> list[int]:\n \n     @classmethod\n     def supports_compute_capability(cls, capability: DeviceCapability) -> bool:\n-        # FlashInfer supports SM75+, but is currently broken on SM75 (Turing):\n-        # https://github.com/flashinfer-ai/flashinfer/issues/3620 (fix:\n-        # https://github.com/flashinfer-ai/flashinfer/pull/3621). Temporarily\n-        # raise the floor to SM80 so it is not auto-selected on SM75 until\n-        # that fix lands; revert to DeviceCapability(7, 5) once it does.\n-        return capability >= DeviceCapability(8, 0) and capability <= DeviceCapability(\n+        # FlashInfer supports SM75+. The SM75 64 KiB smem limit for\n+        # HEAD_DIM 256 prefill was fixed in flashinfer PR #3526\n+        # (shipped in v0.6.16). HEAD_DIM > 256 is not supported on\n+        # SM75 due to the 64 KiB opt-in smem ceiling.\n+        return capability >= DeviceCapability(7, 5) and capability <= DeviceCapability(\n             12, 1\n         )\n \n@@ -1953,6 +1955,7 @@ def __init__(\n         kv_sharing_target_layer_name: int | None = None,\n         sinks: torch.Tensor | None = None,\n     ) -> None:\n+        warn_flashinfer_jit_cache_sm75()\n         self.num_heads = num_heads\n         self.head_size = head_size\n         self.scale = float(scale)"
+  },
+  {
+    "sha": "79977ea9f26ec65b7c1173ccd90a15d7173c2ed7",
+    "filename": "vllm/v1/sample/ops/topk_topp_sampler.py",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 0,
+    "changes": 2,
+    "blob_url": "https://github.com/vllm-project/vllm/blob/bbe01ec84870cbd5641cb62948b585634c4cab3c/vllm%2Fv1%2Fsample%2Fops%2Ftopk_topp_sampler.py",
+    "raw_url": "https://github.com/vllm-project/vllm/raw/bbe01ec84870cbd5641cb62948b585634c4cab3c/vllm%2Fv1%2Fsample%2Fops%2Ftopk_topp_sampler.py",
+    "contents_url": "https://api.github.com/repos/vllm-project/vllm/contents/vllm%2Fv1%2Fsample%2Fops%2Ftopk_topp_sampler.py?ref=bbe01ec84870cbd5641cb62948b585634c4cab3c",
+    "patch": "@@ -98,6 +98,7 @@ def flashinfer_sampler_supported() -> bool:\n             \"VLLM_USE_FLASHINFER_SAMPLER=0.\"\n         )\n         return False\n+    from vllm.utils.flashinfer import warn_flashinfer_jit_cache_sm75\n     from vllm.v1.attention.backends.flashinfer import FlashInferBackend\n \n     capability = current_platform.get_device_capability()\n@@ -122,6 +123,7 @@ def flashinfer_sampler_supported() -> bool:\n \n     if unsupported_reason is None:\n         logger.info_once(\"Using FlashInfer for top-p & top-k sampling.\", scope=\"global\")\n+        warn_flashinfer_jit_cache_sm75()\n         return True\n     if envs.is_set(\"VLLM_USE_FLASHINFER_SAMPLER\"):\n         raise RuntimeError("
+  }
+]

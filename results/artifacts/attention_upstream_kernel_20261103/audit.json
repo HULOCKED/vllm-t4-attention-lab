@@ -1,0 +1,457 @@
+{
+  "status": "PASS",
+  "archive_sha256": "ec2f78167c34c5d6a3c4aaa74107786171046101fa6b846ce98b9062625b3a52",
+  "archive_bytes": 62974,
+  "files_verified": 11,
+  "nested_hashes_verified": 10,
+  "local_scripts_verified": [
+    "benchmarks/bench_attention_upstream_kernel.py",
+    "benchmarks/bench_attention_boundaries.py",
+    "benchmarks/bench_attention_warps.py",
+    "benchmarks/probe_attention_policy.py",
+    "kernels/attention_sm75_policy.py"
+  ],
+  "upstream_commit": "be09292f0904ae594c5eeca401a926baefb90be5",
+  "scope": "exact official commit wheel and dependencies; isolated kernel study",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0"
+  },
+  "installed_source_unchanged": true,
+  "correctness_variant_cases": 56,
+  "timing_samples": 392,
+  "max_scaled_error": 0.1480589061975479,
+  "dependency_entries": 199,
+  "jobs": [
+    {
+      "name": "q1",
+      "spec": [
+        [
+          1,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 4,
+      "baseline_median_us": 17.41800084710121,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 17.39400066435337,
+      "clean_paired_speedup": 0.9994280829487442
+    },
+    {
+      "name": "q64",
+      "spec": [
+        [
+          64,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 4,
+      "baseline_median_us": 69.41399723291397,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 69.55999881029129,
+      "clean_paired_speedup": 0.9985341680188227
+    },
+    {
+      "name": "q127",
+      "spec": [
+        [
+          127,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 4,
+      "baseline_median_us": 215.2940034866333,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 215.48199653625488,
+      "clean_paired_speedup": 1.0046725571982509
+    },
+    {
+      "name": "q128",
+      "spec": [
+        [
+          128,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 213.96400034427643,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 120.91600149869919,
+      "clean_paired_speedup": 1.7733198117632347
+    },
+    {
+      "name": "q129",
+      "spec": [
+        [
+          129,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 126.28400325775146,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 74.68000054359436,
+      "clean_paired_speedup": 1.6877923779273143
+    },
+    {
+      "name": "q192",
+      "spec": [
+        [
+          192,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 238.30799758434296,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 163.52200508117676,
+      "clean_paired_speedup": 1.452929875732838
+    },
+    {
+      "name": "q256",
+      "spec": [
+        [
+          256,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 303.5300076007843,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 223.35000336170197,
+      "clean_paired_speedup": 1.3624893044890622
+    },
+    {
+      "name": "q384",
+      "spec": [
+        [
+          384,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 645.5379724502563,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 425.15599727630615,
+      "clean_paired_speedup": 1.5168973945363857
+    },
+    {
+      "name": "q511",
+      "spec": [
+        [
+          511,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 847.6920127868652,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 541.5160059928894,
+      "clean_paired_speedup": 1.560814478074119
+    },
+    {
+      "name": "q512",
+      "spec": [
+        [
+          512,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 844.8860049247742,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 540.9340262413025,
+      "clean_paired_speedup": 1.56292996195085
+    },
+    {
+      "name": "q513",
+      "spec": [
+        [
+          513,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 860.2659702301025,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 550.7280230522156,
+      "clean_paired_speedup": 1.5663241453210108
+    },
+    {
+      "name": "q768",
+      "spec": [
+        [
+          768,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 1821.8120336532593,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 1131.3600540161133,
+      "clean_paired_speedup": 1.6064241579690992
+    },
+    {
+      "name": "q964",
+      "spec": [
+        [
+          964,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 2813.159942626953,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 1709.6519470214844,
+      "clean_paired_speedup": 1.6459004493176121
+    },
+    {
+      "name": "q1024",
+      "spec": [
+        [
+          1024,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 3156.8660736083984,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 1911.1180305480957,
+      "clean_paired_speedup": 1.65182907057349
+    },
+    {
+      "name": "q2001",
+      "spec": [
+        [
+          2001,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 11697.742462158203,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 6923.098087310791,
+      "clean_paired_speedup": 1.689319405358119
+    },
+    {
+      "name": "q2002",
+      "spec": [
+        [
+          2002,
+          0
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 4,
+      "baseline_median_us": 11695.079803466797,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 11690.642356872559,
+      "clean_paired_speedup": 1.0003823966044292
+    },
+    {
+      "name": "q128_prefix1",
+      "spec": [
+        [
+          128,
+          1
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 81.1379998922348,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 49.33200031518936,
+      "clean_paired_speedup": 1.651098610242902
+    },
+    {
+      "name": "q128_prefix127",
+      "spec": [
+        [
+          128,
+          127
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 186.63400411605835,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 105.08599877357483,
+      "clean_paired_speedup": 1.7727730741319958
+    },
+    {
+      "name": "q128_prefix2048",
+      "spec": [
+        [
+          128,
+          2048
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 1735.9360456466675,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 1028.6439657211304,
+      "clean_paired_speedup": 1.6892196070743708
+    },
+    {
+      "name": "q512_prefix65",
+      "spec": [
+        [
+          512,
+          65
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 1037.4540090560913,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 659.1339707374573,
+      "clean_paired_speedup": 1.5781457121770146
+    },
+    {
+      "name": "q512_prefix2048",
+      "spec": [
+        [
+          512,
+          2048
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 6859.672069549561,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 4173.439979553223,
+      "clean_paired_speedup": 1.6437068586702204
+    },
+    {
+      "name": "q964_prefix37",
+      "spec": [
+        [
+          964,
+          37
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 3014.6079063415527,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 1827.49605178833,
+      "clean_paired_speedup": 1.649583813541787
+    },
+    {
+      "name": "q964_prefix2048",
+      "spec": [
+        [
+          964,
+          2048
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 14101.061820983887,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 8429.588317871094,
+      "clean_paired_speedup": 1.673162565629121
+    },
+    {
+      "name": "q2001_prefix47",
+      "spec": [
+        [
+          2001,
+          47
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 12257.969856262207,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 7235.740184783936,
+      "clean_paired_speedup": 1.6894576885293013
+    },
+    {
+      "name": "q2001_prefix2048",
+      "spec": [
+        [
+          2001,
+          2048
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 2,
+      "baseline_median_us": 35075.51574707031,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 20711.1759185791,
+      "clean_paired_speedup": 1.6933570109869385
+    },
+    {
+      "name": "q128_prefix127_page32",
+      "spec": [
+        [
+          128,
+          127
+        ]
+      ],
+      "page": 32,
+      "clean_warps": 2,
+      "baseline_median_us": 188.22400271892548,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 105.01199960708618,
+      "clean_paired_speedup": 1.7911425395925982
+    },
+    {
+      "name": "q964_prefix2048_page32",
+      "spec": [
+        [
+          964,
+          2048
+        ]
+      ],
+      "page": 32,
+      "clean_warps": 2,
+      "baseline_median_us": 14199.405670166016,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 8460.933685302734,
+      "clean_paired_speedup": 1.6782315283751048
+    },
+    {
+      "name": "multi_fallback",
+      "spec": [
+        [
+          128,
+          0
+        ],
+        [
+          129,
+          65
+        ]
+      ],
+      "page": 16,
+      "clean_warps": 4,
+      "baseline_median_us": 203.78200709819794,
+      "baseline_paired_speedup": 1.0,
+      "clean_median_us": 203.4900039434433,
+      "clean_paired_speedup": 1.0003130373610638
+    }
+  ],
+  "wheel_provenance": {
+    "url": "https://wheels.vllm.ai/be09292f0904ae594c5eeca401a926baefb90be5/vllm-0.33.0rc1.dev477%2Bgbe09292f0-cp38-abi3-manylinux_2_28_x86_64.whl",
+    "archive_info": {}
+  },
+  "serving_archive_sha256": "8c32f3473cfec526f1b06a8e4034ff397fb9d6217cc1a865a4aef6666107ab84"
+}

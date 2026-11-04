@@ -14,3 +14,4 @@ profiling_outputs/
 *.ncu-rep
 *.sqlite
 *.log
+dist/

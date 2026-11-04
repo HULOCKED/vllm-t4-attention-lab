@@ -1,0 +1,10 @@
+Function : void flashinfer::BatchPrefillWithPagedKVCacheKernel<true, flashinfer::KernelTraits<(flashinfer::MaskMode)1, 128u, 2u, 4u, 4u, 4u, 4u, 1u, (flashinfer::PosEncodingMode)0, __half, __half, __half, float, int, flashinfer::DefaultAttention<false, false, false, false>, true>, PagedParams>(PagedParams)
+Static HMMA instructions: 272
+        /*2080*/                   HMMA.1688.F32 R120, R12, R136, RZ ;                                /* 0x000000880c78723c */
+        /*20a0*/                   HMMA.1688.F32 R36, R12, R138, RZ ;                                 /* 0x0000008a0c24723c */
+        /*20b0*/                   HMMA.1688.F32 R52, R12, R24, RZ ;                                  /* 0x000000180c34723c */
+        /*20c0*/                   HMMA.1688.F32 R108, R12, R26, RZ ;                                 /* 0x0000001a0c6c723c */
+        /*20d0*/                   HMMA.1688.F32 R112, R12, R20, RZ ;                                 /* 0x000000140c70723c */
+        /*20e0*/                   HMMA.1688.F32 R116, R12, R22, RZ ;                                 /* 0x000000160c74723c */
+        /*20f0*/                   HMMA.1688.F32 R124, R12, R128, RZ ;                                /* 0x000000800c7c723c */
+        /*2100*/                   HMMA.1688.F32 R144, R12, R130, RZ ;                                /* 0x000000820c90723c */

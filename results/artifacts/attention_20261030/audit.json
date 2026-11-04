@@ -1,0 +1,255 @@
+{
+  "archive_sha256": "aa5de4c53be3e2dc575d4305730eac1aacce292d163e6bf5d7036d7e1d047f24",
+  "archive_bytes": 889907,
+  "files_verified": 50,
+  "nested_hashes_verified": 28,
+  "missing_optional": [],
+  "correctness": {
+    "baseline_cases": 8,
+    "extended_cases": 23,
+    "extended_max_abs": 0.0011284351348876953
+  },
+  "local_script_hashes_match": {
+    "scripts/check_unified_attention.py": true,
+    "benchmarks/bench_attention_warps.py": true,
+    "benchmarks/validate_attention_warps2.py": true,
+    "benchmarks/bench_attention_e2e.py": true
+  },
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "source_sha256": "a1d13e015969ce0b80a1024ba9e9703bfa50481cd9aa7d8f893f6cc955e657a1",
+  "candidate_sha256": "f21956508d3cac46b6fb67a4e86924f478ee0ea0a864534e7e32c1f8fc0bce22",
+  "workload_sha256": "509cd7b9b9d4f5b92b382c1f75e81a131bfe339358aed750fb5979247b896dbb",
+  "logs": {
+    "A1_baseline": {
+      "completed_http_posts": 41,
+      "status_counts": {
+        "200": 41
+      },
+      "jit_events": [
+        {
+          "line": 225,
+          "completed_requests": 0,
+          "region": "warmup_or_decode_smoke",
+          "text": "(EngineCore pid=21061) WARNING 10-30 05:08:26 [jit_monitor.py:140] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+        }
+      ],
+      "error_events": [],
+      "timed_jit_events": [],
+      "timed_error_events": [],
+      "region_method": "server-log order relative to POST response counts; not absolute request timestamps",
+      "activated_query_lengths": []
+    },
+    "B_warps2": {
+      "completed_http_posts": 41,
+      "status_counts": {
+        "200": 41
+      },
+      "jit_events": [
+        {
+          "line": 216,
+          "completed_requests": 0,
+          "region": "warmup_or_decode_smoke",
+          "text": "(EngineCore pid=21742) WARNING 10-30 05:09:25 [jit_monitor.py:140] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+        }
+      ],
+      "error_events": [],
+      "timed_jit_events": [],
+      "timed_error_events": [],
+      "region_method": "server-log order relative to POST response counts; not absolute request timestamps",
+      "activated_query_lengths": [
+        128,
+        512,
+        964,
+        2001
+      ]
+    },
+    "A2_restored": {
+      "completed_http_posts": 41,
+      "status_counts": {
+        "200": 41
+      },
+      "jit_events": [
+        {
+          "line": 217,
+          "completed_requests": 0,
+          "region": "warmup_or_decode_smoke",
+          "text": "(EngineCore pid=22103) WARNING 10-30 05:10:43 [jit_monitor.py:140] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+        }
+      ],
+      "error_events": [],
+      "timed_jit_events": [],
+      "timed_error_events": [],
+      "region_method": "server-log order relative to POST response counts; not absolute request timestamps",
+      "activated_query_lengths": []
+    }
+  },
+  "http_statistics": [
+    {
+      "prompt_tokens": 128,
+      "phases": {
+        "A1_baseline": {
+          "n": 8,
+          "min_ms": 26.176756,
+          "median_ms": 29.4386035,
+          "p90_ms": 32.1711362,
+          "max_ms": 34.112526,
+          "sample_cv": 0.08021088243527229
+        },
+        "B_warps2": {
+          "n": 8,
+          "min_ms": 26.529935,
+          "median_ms": 28.350209,
+          "p90_ms": 29.9021266,
+          "max_ms": 30.898396,
+          "sample_cv": 0.045291343154873175
+        },
+        "A2_restored": {
+          "n": 8,
+          "min_ms": 26.932598,
+          "median_ms": 29.6515765,
+          "p90_ms": 32.5137639,
+          "max_ms": 36.839059,
+          "sample_cv": 0.10240272217879991
+        }
+      },
+      "speedup": 1.0421471672395786,
+      "latency_reduction_percent": 4.04426251536213,
+      "baseline_drift_ratio": 1.0072344803991806,
+      "all_B_samples_below_all_A_samples": false
+    },
+    {
+      "prompt_tokens": 512,
+      "phases": {
+        "A1_baseline": {
+          "n": 8,
+          "min_ms": 40.970099,
+          "median_ms": 42.864121,
+          "p90_ms": 43.571792200000004,
+          "max_ms": 43.746606,
+          "sample_cv": 0.023428991030316308
+        },
+        "B_warps2": {
+          "n": 8,
+          "min_ms": 34.014983,
+          "median_ms": 36.466261,
+          "p90_ms": 37.5012105,
+          "max_ms": 37.785281,
+          "sample_cv": 0.03629464706102461
+        },
+        "A2_restored": {
+          "n": 8,
+          "min_ms": 42.004122,
+          "median_ms": 43.8648305,
+          "p90_ms": 45.766422,
+          "max_ms": 48.283909,
+          "sample_cv": 0.04574467128115485
+        }
+      },
+      "speedup": 1.1891670426534817,
+      "latency_reduction_percent": 15.907524836155773,
+      "baseline_drift_ratio": 1.0233460870456204,
+      "all_B_samples_below_all_A_samples": true
+    },
+    {
+      "prompt_tokens": 964,
+      "phases": {
+        "A1_baseline": {
+          "n": 8,
+          "min_ms": 99.465662,
+          "median_ms": 101.363713,
+          "p90_ms": 103.3282445,
+          "max_ms": 103.53465,
+          "sample_cv": 0.013494079787854593
+        },
+        "B_warps2": {
+          "n": 8,
+          "min_ms": 75.627513,
+          "median_ms": 79.91274250000001,
+          "p90_ms": 81.614782,
+          "max_ms": 82.451807,
+          "sample_cv": 0.02716057911953447
+        },
+        "A2_restored": {
+          "n": 8,
+          "min_ms": 100.307759,
+          "median_ms": 102.154834,
+          "p90_ms": 104.0189728,
+          "max_ms": 104.171311,
+          "sample_cv": 0.013843650381879517
+        }
+      },
+      "speedup": 1.2733798179933569,
+      "latency_reduction_percent": 21.468835466872704,
+      "baseline_drift_ratio": 1.0078047752650892,
+      "all_B_samples_below_all_A_samples": true
+    },
+    {
+      "prompt_tokens": 2001,
+      "phases": {
+        "A1_baseline": {
+          "n": 8,
+          "min_ms": 323.511854,
+          "median_ms": 325.904669,
+          "p90_ms": 328.92278109999995,
+          "max_ms": 329.633601,
+          "sample_cv": 0.006386161373601313
+        },
+        "B_warps2": {
+          "n": 8,
+          "min_ms": 232.755247,
+          "median_ms": 235.225778,
+          "p90_ms": 237.9685126,
+          "max_ms": 238.775047,
+          "sample_cv": 0.009322466897748006
+        },
+        "A2_restored": {
+          "n": 8,
+          "min_ms": 327.145857,
+          "median_ms": 329.959019,
+          "p90_ms": 331.4002357,
+          "max_ms": 332.005749,
+          "sample_cv": 0.0048640222648045975
+        }
+      },
+      "speedup": 1.3941152487122395,
+      "latency_reduction_percent": 28.269918794467554,
+      "baseline_drift_ratio": 1.0124402943119541,
+      "all_B_samples_below_all_A_samples": true
+    }
+  ],
+  "output_check": {
+    "token_ids_match": true,
+    "max_selected_logprob_error": 0.0,
+    "includes_warmup": true,
+    "includes_16_token_smoke": true
+  },
+  "profiles": [
+    {
+      "trace": "triton_attention_ab_20261029_043916/rank0.1793248755248554969.pt.trace.json.gz",
+      "gpu_kernel_events": 1072,
+      "attention_calls": 96,
+      "attention_ms": 297.060904,
+      "all_gpu_kernel_ms": 400.400356,
+      "attention_kernel_fraction": 0.7419096900103656
+    },
+    {
+      "trace": "flex_attention_20261029_042828/rank0.1793248107428940452.pt.trace.json.gz",
+      "gpu_kernel_events": 1304,
+      "attention_calls": 96,
+      "attention_ms": 297.96326400000004,
+      "all_gpu_kernel_ms": 399.223299,
+      "attention_kernel_fraction": 0.7463574013499649
+    }
+  ],
+  "status": "PASS",
+  "patch_check": {
+    "apply_check": true,
+    "exact_tested_candidate": true,
+    "reverse_check": true,
+    "original_restored": true,
+    "candidate_syntax": true,
+    "gpu_test_run": false,
+    "patch_sha256": "64aeba8581ba7bb2d16a2b49b758f581f41c9aefb17673a74d23c44383e491c5"
+  }
+}

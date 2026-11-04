@@ -1,0 +1,1574 @@
+{
+  "archive_sha256": "8c32f3473cfec526f1b06a8e4034ff397fb9d6217cc1a865a4aef6666107ab84",
+  "archive_bytes": 274753,
+  "files_verified": 25,
+  "nested_hashes_verified": 24,
+  "local_tested_scripts_verified": [
+    "benchmarks/bench_attention_e2e.py",
+    "benchmarks/bench_attention_e2e_clean.py",
+    "benchmarks/bench_attention_warps.py",
+    "benchmarks/probe_attention_policy.py",
+    "kernels/attention_sm75_policy.py",
+    "benchmarks/bench_attention_upstream_e2e.py"
+  ],
+  "source_sha256": "c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da",
+  "candidate_sha256": "328d266e634f5ab86a9f38ade365b6b6f8e8f43287b9fe0563405dbe9426e2ce",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "transformers": "5.22.1"
+  },
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "preflight": {
+    "status": "PASS",
+    "cases": [
+      {
+        "name": "prefill128",
+        "spec": [
+          [
+            128,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            65,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009672641754150391,
+          "max_scaled_error": 0.10618474334478378
+        }
+      },
+      {
+        "name": "prefill512",
+        "spec": [
+          [
+            512,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            257,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009784698486328125,
+          "max_scaled_error": 0.11482318490743637
+        }
+      },
+      {
+        "name": "prefill964",
+        "spec": [
+          [
+            964,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            483,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0010135173797607422,
+          "max_scaled_error": 0.13219521939754486
+        }
+      },
+      {
+        "name": "prefill2001",
+        "spec": [
+          [
+            2001,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            1001,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0010755062103271484,
+          "max_scaled_error": 0.09794136136770248
+        }
+      },
+      {
+        "name": "prefill_page32",
+        "spec": [
+          [
+            964,
+            0
+          ]
+        ],
+        "page_size": 32,
+        "expected_warps": 2,
+        "launch": {
+          "num_warps": 2,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            483,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009768009185791016,
+          "max_scaled_error": 0.09938711673021317
+        }
+      },
+      {
+        "name": "short_prefill_fallback",
+        "spec": [
+          [
+            64,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 4,
+        "launch": {
+          "num_warps": 4,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            33,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.000858306884765625,
+          "max_scaled_error": 0.1132722720503807
+        }
+      },
+      {
+        "name": "decode_2d_fallback",
+        "spec": [
+          [
+            1,
+            127
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 4,
+        "launch": {
+          "num_warps": 4,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            1,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0001271665096282959,
+          "max_scaled_error": 0.04036050662398338
+        }
+      },
+      {
+        "name": "multi_sequence_fallback",
+        "spec": [
+          [
+            128,
+            0
+          ],
+          [
+            128,
+            0
+          ]
+        ],
+        "page_size": 16,
+        "expected_warps": 4,
+        "launch": {
+          "num_warps": 4,
+          "block_m": 16,
+          "block_q": 2,
+          "grid": [
+            130,
+            2
+          ]
+        },
+        "correctness": {
+          "max_abs_error": 0.0009205341339111328,
+          "max_scaled_error": 0.126652330160141
+        }
+      }
+    ],
+    "source_sha256": "328d266e634f5ab86a9f38ade365b6b6f8e8f43287b9fe0563405dbe9426e2ce",
+    "gpu": "Tesla T4"
+  },
+  "source_restored": true,
+  "independent_session_flag": false,
+  "phases": {
+    "A1_baseline": {
+      "timed_samples": 48,
+      "attention_calls": 24,
+      "attention_resources": {
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "registers_per_thread": 210,
+        "shared_bytes": 12288,
+        "static_occupancy": {
+          "activeBlocksPerMultiprocessor": 2,
+          "limitingFactors": "REGS",
+          "blockLimitRegs": 2,
+          "blockLimitSharedMem": 5,
+          "blockLimitWarps": 8,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 27648,
+          "allocatedSharedMemPerBlock": 12288
+        },
+        "estimated_occupancy_percent": 25
+      },
+      "log_audit": {
+        "completed_http_posts": 74,
+        "status_counts": {
+          "200": 74
+        },
+        "jit_events": [
+          {
+            "line": 227,
+            "completed_requests": 0,
+            "region": "warmup_or_decode_smoke",
+            "text": "(EngineCore pid=12345) WARNING 11-03 07:45:30 [jit_monitor.py:143] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+          }
+        ],
+        "error_events": [],
+        "timed_jit_events": [],
+        "timed_error_events": [],
+        "region_method": "server-log order relative to POST response counts; not absolute request timestamps"
+      },
+      "shutdown_context": {
+        "first_shutdown_line": 420,
+        "error_lines": 0,
+        "all_errors_after_shutdown_and_last_response": true,
+        "note": "B and restored A2 log EngineDeadError during SIGTERM abort teardown; retained, not counted as request failures"
+      }
+    },
+    "B_warps2": {
+      "timed_samples": 48,
+      "attention_calls": 24,
+      "attention_resources": {
+        "block": [
+          64,
+          1,
+          1
+        ],
+        "registers_per_thread": 236,
+        "shared_bytes": 12288,
+        "static_occupancy": {
+          "activeBlocksPerMultiprocessor": 4,
+          "limitingFactors": "REGS",
+          "blockLimitRegs": 4,
+          "blockLimitSharedMem": 5,
+          "blockLimitWarps": 16,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 15360,
+          "allocatedSharedMemPerBlock": 12288
+        },
+        "estimated_occupancy_percent": 25
+      },
+      "log_audit": {
+        "completed_http_posts": 74,
+        "status_counts": {
+          "200": 74
+        },
+        "jit_events": [
+          {
+            "line": 220,
+            "completed_requests": 0,
+            "region": "warmup_or_decode_smoke",
+            "text": "(EngineCore pid=13107) WARNING 11-03 07:46:57 [jit_monitor.py:143] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+          }
+        ],
+        "error_events": [
+          {
+            "line": 426,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957] AsyncLLM output_handler failed."
+          },
+          {
+            "line": 427,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957] Traceback (most recent call last):"
+          },
+          {
+            "line": 428,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957]   File \"/content/vllm_upstream_be09292/.venv/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 894, in output_handler"
+          },
+          {
+            "line": 429,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957]     outputs = await engine_core.get_output_async()"
+          },
+          {
+            "line": 430,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+          },
+          {
+            "line": 431,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957]   File \"/content/vllm_upstream_be09292/.venv/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1290, in get_output_async"
+          },
+          {
+            "line": 432,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957]     raise self._format_exception(outputs) from None"
+          },
+          {
+            "line": 433,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13009) ERROR 11-03 07:47:06 [async_llm.py:957] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause."
+          }
+        ],
+        "timed_jit_events": [],
+        "timed_error_events": [],
+        "region_method": "server-log order relative to POST response counts; not absolute request timestamps"
+      },
+      "shutdown_context": {
+        "first_shutdown_line": 412,
+        "error_lines": 8,
+        "all_errors_after_shutdown_and_last_response": true,
+        "note": "B and restored A2 log EngineDeadError during SIGTERM abort teardown; retained, not counted as request failures"
+      }
+    },
+    "A2_restored": {
+      "timed_samples": 48,
+      "attention_calls": 24,
+      "attention_resources": {
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "registers_per_thread": 210,
+        "shared_bytes": 12288,
+        "static_occupancy": {
+          "activeBlocksPerMultiprocessor": 2,
+          "limitingFactors": "REGS",
+          "blockLimitRegs": 2,
+          "blockLimitSharedMem": 5,
+          "blockLimitWarps": 8,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 27648,
+          "allocatedSharedMemPerBlock": 12288
+        },
+        "estimated_occupancy_percent": 25
+      },
+      "log_audit": {
+        "completed_http_posts": 74,
+        "status_counts": {
+          "200": 74
+        },
+        "jit_events": [
+          {
+            "line": 219,
+            "completed_requests": 0,
+            "region": "warmup_or_decode_smoke",
+            "text": "(EngineCore pid=13623) WARNING 11-03 07:48:02 [jit_monitor.py:143] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config."
+          }
+        ],
+        "error_events": [
+          {
+            "line": 428,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957] AsyncLLM output_handler failed."
+          },
+          {
+            "line": 429,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957] Traceback (most recent call last):"
+          },
+          {
+            "line": 430,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957]   File \"/content/vllm_upstream_be09292/.venv/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 894, in output_handler"
+          },
+          {
+            "line": 431,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957]     outputs = await engine_core.get_output_async()"
+          },
+          {
+            "line": 432,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+          },
+          {
+            "line": 433,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957]   File \"/content/vllm_upstream_be09292/.venv/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1290, in get_output_async"
+          },
+          {
+            "line": 434,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957]     raise self._format_exception(outputs) from None"
+          },
+          {
+            "line": 435,
+            "completed_requests": 74,
+            "region": "after_last_response",
+            "text": "(APIServer pid=13524) ERROR 11-03 07:48:13 [async_llm.py:957] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause."
+          }
+        ],
+        "timed_jit_events": [],
+        "timed_error_events": [],
+        "region_method": "server-log order relative to POST response counts; not absolute request timestamps"
+      },
+      "shutdown_context": {
+        "first_shutdown_line": 412,
+        "error_lines": 8,
+        "all_errors_after_shutdown_and_last_response": true,
+        "note": "B and restored A2 log EngineDeadError during SIGTERM abort teardown; retained, not counted as request failures"
+      }
+    }
+  },
+  "output_check": {
+    "token_ids_match": true,
+    "max_selected_logprob_abs_error": 0.0,
+    "includes_warmup_profile_and_decode_smoke": true,
+    "full_vocabulary_checked": false
+  },
+  "summary": [
+    {
+      "prompt_tokens": 128,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 31.736858,
+          "median_ms": 33.1798205,
+          "p90_ms": 39.845211299999995,
+          "max_ms": 55.990119,
+          "sample_cv": 0.1933835960071333
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 30.312892,
+          "median_ms": 33.0600205,
+          "p90_ms": 40.4309029,
+          "max_ms": 50.428074,
+          "sample_cv": 0.1606559372296162
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 30.684051,
+          "median_ms": 34.752390000000005,
+          "p90_ms": 46.81148090000001,
+          "max_ms": 55.807459,
+          "sample_cv": 0.20800806292203525
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 33.1798205,
+        "B_warps2": 33.0600205,
+        "A2_restored": 34.752390000000005
+      },
+      "baseline_ms": 33.96610525,
+      "speedup": 1.0274072652193302,
+      "latency_reduction_percent": 2.6676145037264565,
+      "baseline_drift_ratio": 1.047395358874832
+    },
+    {
+      "prompt_tokens": 512,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 44.210127,
+          "median_ms": 45.686471,
+          "p90_ms": 47.477091099999996,
+          "max_ms": 47.954949,
+          "sample_cv": 0.02464495718580221
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 37.73928,
+          "median_ms": 39.94308,
+          "p90_ms": 48.5318369,
+          "max_ms": 56.68255,
+          "sample_cv": 0.13506308961505484
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 44.995232,
+          "median_ms": 47.613239,
+          "p90_ms": 52.2452644,
+          "max_ms": 52.781263,
+          "sample_cv": 0.056123032087695784
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 45.686471,
+        "B_warps2": 39.94308,
+        "A2_restored": 47.613239
+      },
+      "baseline_ms": 46.649855,
+      "speedup": 1.1679083085230282,
+      "latency_reduction_percent": 14.376839970885225,
+      "baseline_drift_ratio": 1.042173710462338
+    },
+    {
+      "prompt_tokens": 964,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 107.369447,
+          "median_ms": 109.4552455,
+          "p90_ms": 113.012466,
+          "max_ms": 113.53055,
+          "sample_cv": 0.018474587930290942
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 81.150496,
+          "median_ms": 84.7553825,
+          "p90_ms": 90.4772833,
+          "max_ms": 91.395636,
+          "sample_cv": 0.03846632941571422
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 107.108562,
+          "median_ms": 109.919387,
+          "p90_ms": 114.1441851,
+          "max_ms": 115.658825,
+          "sample_cv": 0.023726183885540177
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 109.4552455,
+        "B_warps2": 84.7553825,
+        "A2_restored": 109.919387
+      },
+      "baseline_ms": 109.68731625000001,
+      "speedup": 1.29416342672986,
+      "latency_reduction_percent": 22.730006168785277,
+      "baseline_drift_ratio": 1.0042404683108586
+    },
+    {
+      "prompt_tokens": 2001,
+      "statistics": {
+        "A1_baseline": {
+          "n": 12,
+          "min_ms": 347.038846,
+          "median_ms": 348.61963649999996,
+          "p90_ms": 351.2690662,
+          "max_ms": 355.310796,
+          "sample_cv": 0.00662826443106624
+        },
+        "B_warps2": {
+          "n": 12,
+          "min_ms": 245.977083,
+          "median_ms": 249.7992745,
+          "p90_ms": 255.71780070000003,
+          "max_ms": 258.173046,
+          "sample_cv": 0.013843524801489215
+        },
+        "A2_restored": {
+          "n": 12,
+          "min_ms": 350.320706,
+          "median_ms": 352.240657,
+          "p90_ms": 357.3115902,
+          "max_ms": 359.412131,
+          "sample_cv": 0.007685751516830614
+        }
+      },
+      "medians_ms": {
+        "A1_baseline": 348.61963649999996,
+        "B_warps2": 249.7992745,
+        "A2_restored": 352.240657
+      },
+      "baseline_ms": 350.43014674999995,
+      "speedup": 1.4028469356102953,
+      "latency_reduction_percent": 28.71638561444628,
+      "baseline_drift_ratio": 1.0103867370649389
+    }
+  ],
+  "by_case_summary": [
+    {
+      "case_id": "english_128",
+      "medians_ms": {
+        "A1_baseline": 32.906898999999996,
+        "B_warps2": 34.211141,
+        "A2_restored": 35.24612
+      },
+      "speedup": 0.9960646884007757
+    },
+    {
+      "case_id": "english_512",
+      "medians_ms": {
+        "A1_baseline": 46.5885785,
+        "B_warps2": 41.028008,
+        "A2_restored": 49.71766
+      },
+      "speedup": 1.1736645671415489
+    },
+    {
+      "case_id": "english_964",
+      "medians_ms": {
+        "A1_baseline": 110.544629,
+        "B_warps2": 85.47646549999999,
+        "A2_restored": 108.53999250000001
+      },
+      "speedup": 1.2815493727919767
+    },
+    {
+      "case_id": "english_2001",
+      "medians_ms": {
+        "A1_baseline": 349.314162,
+        "B_warps2": 251.67798299999998,
+        "A2_restored": 352.3460075
+      },
+      "speedup": 1.3939641464386656
+    },
+    {
+      "case_id": "chinese_128",
+      "medians_ms": {
+        "A1_baseline": 39.3383445,
+        "B_warps2": 33.4170355,
+        "A2_restored": 33.3797235
+      },
+      "speedup": 1.0880388836406507
+    },
+    {
+      "case_id": "chinese_512",
+      "medians_ms": {
+        "A1_baseline": 45.5864025,
+        "B_warps2": 39.174972,
+        "A2_restored": 46.626898999999995
+      },
+      "speedup": 1.1769415112791912
+    },
+    {
+      "case_id": "chinese_964",
+      "medians_ms": {
+        "A1_baseline": 109.177102,
+        "B_warps2": 84.475649,
+        "A2_restored": 110.850728
+      },
+      "speedup": 1.302315120420087
+    },
+    {
+      "case_id": "chinese_2001",
+      "medians_ms": {
+        "A1_baseline": 348.136016,
+        "B_warps2": 248.78765900000002,
+        "A2_restored": 352.310825
+      },
+      "speedup": 1.4077202298044853
+    },
+    {
+      "case_id": "code_128",
+      "medians_ms": {
+        "A1_baseline": 32.282688,
+        "B_warps2": 33.0600205,
+        "A2_restored": 35.503881
+      },
+      "speedup": 1.0252045820721738
+    },
+    {
+      "case_id": "code_512",
+      "medians_ms": {
+        "A1_baseline": 45.8971625,
+        "B_warps2": 40.445268,
+        "A2_restored": 47.806552499999995
+      },
+      "speedup": 1.1584014599680732
+    },
+    {
+      "case_id": "code_964",
+      "medians_ms": {
+        "A1_baseline": 109.5440855,
+        "B_warps2": 84.497645,
+        "A2_restored": 113.0246135
+      },
+      "speedup": 1.3170112551657502
+    },
+    {
+      "case_id": "code_2001",
+      "medians_ms": {
+        "A1_baseline": 349.1683845,
+        "B_warps2": 250.853511,
+        "A2_restored": 352.240657
+      },
+      "speedup": 1.3980450955298769
+    }
+  ],
+  "status": "PASS",
+  "upstream_commit": "be09292f0904ae594c5eeca401a926baefb90be5",
+  "wheel_provenance": {
+    "url": "https://wheels.vllm.ai/be09292f0904ae594c5eeca401a926baefb90be5/vllm-0.33.0rc1.dev477%2Bgbe09292f0-cp38-abi3-manylinux_2_28_x86_64.whl",
+    "archive_info": {}
+  },
+  "environment_archive_sha256": "6319f448365469d7f6a1c39afd4250263c3b97bc6b3bd03f83f9982e0f0c76ff",
+  "environment_report": {
+    "status": "PASS",
+    "commit": "be09292f0904ae594c5eeca401a926baefb90be5",
+    "index": "https://wheels.vllm.ai/be09292f0904ae594c5eeca401a926baefb90be5/cu130/vllm/",
+    "environment": "/content/vllm_upstream_be09292/.venv/bin/python",
+    "started_utc": "2026-11-03T07:32:36.589485+00:00",
+    "wheel_url": "https://wheels.vllm.ai/be09292f0904ae594c5eeca401a926baefb90be5/vllm-0.33.0rc1.dev477%2Bgbe09292f0-cp38-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_filename": "vllm-0.33.0rc1.dev477+gbe09292f0-cp38-abi3-manylinux_2_28_x86_64.whl"
+  },
+  "environment": {
+    "status": "PASS",
+    "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "gpu": "Tesla T4",
+    "source_sha256": "c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da",
+    "dependency_versions": [
+      [
+        "Jinja2",
+        "3.1.6"
+      ],
+      [
+        "MarkupSafe",
+        "3.0.4"
+      ],
+      [
+        "PyJWT",
+        "2.15.1"
+      ],
+      [
+        "PyYAML",
+        "6.0.3"
+      ],
+      [
+        "Pygments",
+        "2.21.0"
+      ],
+      [
+        "agent-detector",
+        "2.0.0"
+      ],
+      [
+        "aiohappyeyeballs",
+        "2.7.1"
+      ],
+      [
+        "aiohttp",
+        "3.14.5"
+      ],
+      [
+        "aiosignal",
+        "1.4.0"
+      ],
+      [
+        "annotated-doc",
+        "0.0.5"
+      ],
+      [
+        "annotated-types",
+        "0.8.0"
+      ],
+      [
+        "anthropic",
+        "2.4.0"
+      ],
+      [
+        "anyio",
+        "4.16.0"
+      ],
+      [
+        "apache-tvm-ffi",
+        "0.1.11"
+      ],
+      [
+        "astor",
+        "0.8.1"
+      ],
+      [
+        "attrs",
+        "26.1.0"
+      ],
+      [
+        "blake3",
+        "1.0.11"
+      ],
+      [
+        "cachetools",
+        "7.2.8"
+      ],
+      [
+        "cbor2",
+        "6.2.0.post2"
+      ],
+      [
+        "certifi",
+        "2026.10.23"
+      ],
+      [
+        "cffi",
+        "2.1.1"
+      ],
+      [
+        "charset-normalizer",
+        "3.5.2"
+      ],
+      [
+        "click",
+        "8.5.0"
+      ],
+      [
+        "cloudpickle",
+        "3.1.2"
+      ],
+      [
+        "compressed-tensors",
+        "0.17.0"
+      ],
+      [
+        "cryptography",
+        "50.0.2"
+      ],
+      [
+        "cuda-bindings",
+        "13.4.4"
+      ],
+      [
+        "cuda-core",
+        "1.2.2"
+      ],
+      [
+        "cuda-pathfinder",
+        "1.8.5"
+      ],
+      [
+        "cuda-python",
+        "13.4.4"
+      ],
+      [
+        "cuda-tile",
+        "1.7.0"
+      ],
+      [
+        "cuda-toolkit",
+        "13.0.3.0"
+      ],
+      [
+        "depyf",
+        "0.20.0"
+      ],
+      [
+        "detect-installer",
+        "0.2.1"
+      ],
+      [
+        "dill",
+        "0.4.1"
+      ],
+      [
+        "dnspython",
+        "2.9.1"
+      ],
+      [
+        "docstring_parser",
+        "0.18.0"
+      ],
+      [
+        "einops",
+        "0.8.2"
+      ],
+      [
+        "email-validator",
+        "2.3.0"
+      ],
+      [
+        "fastapi",
+        "0.136.3"
+      ],
+      [
+        "fastapi-cli",
+        "0.0.32"
+      ],
+      [
+        "fastapi-cloud-cli",
+        "0.26.0"
+      ],
+      [
+        "fastar",
+        "0.12.0"
+      ],
+      [
+        "fastsafetensors",
+        "0.5.0"
+      ],
+      [
+        "filelock",
+        "4.2.7"
+      ],
+      [
+        "flashinfer-python",
+        "0.7.2.post1"
+      ],
+      [
+        "frozenlist",
+        "1.8.0"
+      ],
+      [
+        "fsspec",
+        "2026.9.0"
+      ],
+      [
+        "googleapis-common-protos",
+        "1.76.0"
+      ],
+      [
+        "grpcio",
+        "1.85.1"
+      ],
+      [
+        "h11",
+        "0.16.0"
+      ],
+      [
+        "hf-xet",
+        "1.8.0"
+      ],
+      [
+        "httpcore",
+        "1.0.9"
+      ],
+      [
+        "httpcore2",
+        "2.16.0"
+      ],
+      [
+        "httptools",
+        "0.9.0"
+      ],
+      [
+        "httpx",
+        "0.28.1"
+      ],
+      [
+        "httpx2",
+        "2.16.0"
+      ],
+      [
+        "huggingface_hub",
+        "2.4.0"
+      ],
+      [
+        "humming-kernels",
+        "0.1.18"
+      ],
+      [
+        "idna",
+        "3.20"
+      ],
+      [
+        "ijson",
+        "3.6.0"
+      ],
+      [
+        "instanttensor",
+        "0.2.2"
+      ],
+      [
+        "interegular",
+        "0.3.3"
+      ],
+      [
+        "jiter",
+        "0.18.0"
+      ],
+      [
+        "jmespath",
+        "1.1.0"
+      ],
+      [
+        "jsonschema",
+        "4.26.0"
+      ],
+      [
+        "jsonschema-specifications",
+        "2025.9.1"
+      ],
+      [
+        "lark",
+        "1.2.2"
+      ],
+      [
+        "llguidance",
+        "1.7.6"
+      ],
+      [
+        "llvmlite",
+        "0.47.0"
+      ],
+      [
+        "lm-format-enforcer",
+        "0.11.3"
+      ],
+      [
+        "loguru",
+        "0.7.3"
+      ],
+      [
+        "markdown-it-py",
+        "4.2.0"
+      ],
+      [
+        "mcp",
+        "2.3.0"
+      ],
+      [
+        "mcp-types",
+        "2.3.0"
+      ],
+      [
+        "mdurl",
+        "0.1.2"
+      ],
+      [
+        "mistral_common",
+        "1.13.1"
+      ],
+      [
+        "ml_dtypes",
+        "0.6.0"
+      ],
+      [
+        "model-hosting-container-standards",
+        "0.1.16"
+      ],
+      [
+        "mpmath",
+        "1.3.0"
+      ],
+      [
+        "msgspec",
+        "0.22.0"
+      ],
+      [
+        "multidict",
+        "7.2.1"
+      ],
+      [
+        "nccl-extensions",
+        "0.1.0"
+      ],
+      [
+        "nccl4py",
+        "0.6.0"
+      ],
+      [
+        "networkx",
+        "3.7"
+      ],
+      [
+        "ninja",
+        "1.13.2"
+      ],
+      [
+        "numba",
+        "0.65.0"
+      ],
+      [
+        "numpy",
+        "2.3.5"
+      ],
+      [
+        "nvidia-cublas",
+        "13.1.1.3"
+      ],
+      [
+        "nvidia-cuda-cccl",
+        "13.3.4.3.1"
+      ],
+      [
+        "nvidia-cuda-crt",
+        "13.4.92"
+      ],
+      [
+        "nvidia-cuda-cupti",
+        "13.0.85"
+      ],
+      [
+        "nvidia-cuda-nvcc",
+        "13.4.92"
+      ],
+      [
+        "nvidia-cuda-nvrtc",
+        "13.0.88"
+      ],
+      [
+        "nvidia-cuda-runtime",
+        "13.0.96"
+      ],
+      [
+        "nvidia-cudnn-cu13",
+        "9.24.0.43"
+      ],
+      [
+        "nvidia-cudnn-frontend",
+        "1.32.1"
+      ],
+      [
+        "nvidia-cufft",
+        "12.0.0.61"
+      ],
+      [
+        "nvidia-cufile",
+        "1.15.1.6"
+      ],
+      [
+        "nvidia-curand",
+        "10.4.0.35"
+      ],
+      [
+        "nvidia-cusolver",
+        "12.0.4.66"
+      ],
+      [
+        "nvidia-cusparse",
+        "12.6.3.3"
+      ],
+      [
+        "nvidia-cusparselt-cu13",
+        "0.8.1"
+      ],
+      [
+        "nvidia-cutlass-dsl",
+        "4.8.0"
+      ],
+      [
+        "nvidia-cutlass-dsl-libs-base",
+        "4.8.0"
+      ],
+      [
+        "nvidia-cutlass-dsl-libs-core",
+        "4.8.0"
+      ],
+      [
+        "nvidia-cutlass-dsl-libs-cu12",
+        "4.8.0"
+      ],
+      [
+        "nvidia-cutlass-dsl-libs-cu13",
+        "4.8.0"
+      ],
+      [
+        "nvidia-ml-py",
+        "13.615.71"
+      ],
+      [
+        "nvidia-nccl-cu13",
+        "2.30.7"
+      ],
+      [
+        "nvidia-nvjitlink",
+        "13.4.92"
+      ],
+      [
+        "nvidia-nvshmem-cu13",
+        "3.4.5"
+      ],
+      [
+        "nvidia-nvtx",
+        "13.0.85"
+      ],
+      [
+        "nvidia-nvvm",
+        "13.4.92"
+      ],
+      [
+        "nvtx",
+        "0.2.15"
+      ],
+      [
+        "openai",
+        "3.42.1"
+      ],
+      [
+        "opencv-python-headless",
+        "5.0.0.93"
+      ],
+      [
+        "opentelemetry-api",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-exporter-http-transport",
+        "0.66b2"
+      ],
+      [
+        "opentelemetry-exporter-otlp",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-exporter-otlp-common",
+        "0.66b2"
+      ],
+      [
+        "opentelemetry-exporter-otlp-proto-common",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-exporter-otlp-proto-grpc",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-exporter-otlp-proto-http",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-proto",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-sdk",
+        "1.45.2"
+      ],
+      [
+        "opentelemetry-semantic-conventions",
+        "0.66b2"
+      ],
+      [
+        "opentelemetry-semantic-conventions-ai",
+        "0.5.1"
+      ],
+      [
+        "orjson",
+        "3.13.0"
+      ],
+      [
+        "oss-harmony",
+        "0.0.12"
+      ],
+      [
+        "outlines_core",
+        "0.2.14"
+      ],
+      [
+        "packaging",
+        "26.3"
+      ],
+      [
+        "partial-json-parser",
+        "0.2.1.1.post7"
+      ],
+      [
+        "pillow",
+        "13.0.0"
+      ],
+      [
+        "prometheus-fastapi-instrumentator",
+        "8.1.0"
+      ],
+      [
+        "prometheus_client",
+        "0.26.0"
+      ],
+      [
+        "propcache",
+        "0.5.4"
+      ],
+      [
+        "protobuf",
+        "7.36.2"
+      ],
+      [
+        "psutil",
+        "7.2.2"
+      ],
+      [
+        "py-cpuinfo",
+        "9.0.0"
+      ],
+      [
+        "pybase64",
+        "1.5.1"
+      ],
+      [
+        "pycountry",
+        "26.2.16"
+      ],
+      [
+        "pycparser",
+        "3.12"
+      ],
+      [
+        "pydantic",
+        "2.14.2"
+      ],
+      [
+        "pydantic-extra-types",
+        "2.11.1"
+      ],
+      [
+        "pydantic-settings",
+        "2.16.2"
+      ],
+      [
+        "pydantic_core",
+        "2.50.2"
+      ],
+      [
+        "pynvvideocodec",
+        "2.0.4"
+      ],
+      [
+        "python-dotenv",
+        "1.2.4"
+      ],
+      [
+        "python-json-logger",
+        "4.2.0"
+      ],
+      [
+        "python-multipart",
+        "0.0.33"
+      ],
+      [
+        "pyzmq",
+        "27.2.0"
+      ],
+      [
+        "quack-kernels",
+        "0.6.5"
+      ],
+      [
+        "referencing",
+        "0.37.0"
+      ],
+      [
+        "regex",
+        "2026.9.29"
+      ],
+      [
+        "requests",
+        "2.34.2"
+      ],
+      [
+        "rich",
+        "15.0.0"
+      ],
+      [
+        "rich-toolkit",
+        "0.20.6"
+      ],
+      [
+        "rignore",
+        "0.8.1"
+      ],
+      [
+        "rpds-py",
+        "2026.9.1"
+      ],
+      [
+        "safetensors",
+        "0.8.0"
+      ],
+      [
+        "sentencepiece",
+        "0.2.2"
+      ],
+      [
+        "sentry-sdk",
+        "2.73.0"
+      ],
+      [
+        "setproctitle",
+        "1.3.8"
+      ],
+      [
+        "setuptools",
+        "80.10.2"
+      ],
+      [
+        "shellingham",
+        "1.5.4"
+      ],
+      [
+        "six",
+        "1.17.0"
+      ],
+      [
+        "sniffio",
+        "1.3.1"
+      ],
+      [
+        "sse-starlette",
+        "3.6.0"
+      ],
+      [
+        "starlette",
+        "1.10.0"
+      ],
+      [
+        "supervisor",
+        "4.3.0"
+      ],
+      [
+        "sympy",
+        "1.14.0"
+      ],
+      [
+        "tabulate",
+        "0.10.0"
+      ],
+      [
+        "tiktoken",
+        "0.14.0"
+      ],
+      [
+        "tilelang",
+        "0.1.12"
+      ],
+      [
+        "tokenizers",
+        "0.23.3"
+      ],
+      [
+        "tokenspeed-mla",
+        "2.0.3"
+      ],
+      [
+        "tokenspeed-triton",
+        "3.9.10.post20261028"
+      ],
+      [
+        "torch",
+        "2.14.0+cu130"
+      ],
+      [
+        "torch_c_dlpack_ext",
+        "0.1.5"
+      ],
+      [
+        "torchaudio",
+        "2.11.0+cu130"
+      ],
+      [
+        "torchcodec",
+        "0.17.0+cu130"
+      ],
+      [
+        "torchvision",
+        "0.29.0+cu130"
+      ],
+      [
+        "tqdm",
+        "4.70.1"
+      ],
+      [
+        "transformers",
+        "5.22.1"
+      ],
+      [
+        "triton",
+        "3.8.0"
+      ],
+      [
+        "truststore",
+        "0.10.5"
+      ],
+      [
+        "typer",
+        "0.27.3"
+      ],
+      [
+        "typing-inspection",
+        "0.4.4"
+      ],
+      [
+        "typing_extensions",
+        "4.16.0"
+      ],
+      [
+        "urllib3",
+        "2.8.0"
+      ],
+      [
+        "uvicorn",
+        "0.54.0"
+      ],
+      [
+        "uvloop",
+        "0.23.0"
+      ],
+      [
+        "vllm",
+        "0.33.0rc1.dev477+gbe09292f0"
+      ],
+      [
+        "watchfiles",
+        "1.3.0"
+      ],
+      [
+        "websockets",
+        "17.4"
+      ],
+      [
+        "xgrammar",
+        "0.2.8"
+      ],
+      [
+        "yarl",
+        "1.25.1"
+      ],
+      [
+        "z3-solver",
+        "4.15.4.0"
+      ]
+    ],
+    "direct_url": {
+      "url": "https://wheels.vllm.ai/be09292f0904ae594c5eeca401a926baefb90be5/vllm-0.33.0rc1.dev477%2Bgbe09292f0-cp38-abi3-manylinux_2_28_x86_64.whl",
+      "archive_info": {}
+    }
+  },
+  "dependency_count": 199
+}

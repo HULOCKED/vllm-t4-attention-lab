@@ -1,0 +1,19 @@
+{
+  "status": "PASS_CPU_ONLY",
+  "guard_ast_unchanged": true,
+  "guard_checks": {
+    "accepted": 1,
+    "rejected": 28
+  },
+  "syntax_checks": 6,
+  "workload_cases": 12,
+  "measured_requests_per_phase": 48,
+  "trace_parser_validated_on_archived_gpu_calls": 96,
+  "wrong_gpu_thread_count_rejected": true,
+  "patch_apply_and_reverse": true,
+  "original_sha256": "a1d13e015969ce0b80a1024ba9e9703bfa50481cd9aa7d8f893f6cc955e657a1",
+  "clean_sha256": "97ad1c1e80c912818edaa8035892a0b70477d06218985ef429ae74d45d31ddf4",
+  "patch_sha256": "9a1deb6789494b483066b92ff00685dee20be9b54581f8c4d14adc0822dceb1a",
+  "bundle_sha256": "79b7ed5242484a19f06722fec343db8a0912bdf39457d4caa8a7124a3f378dc3",
+  "gpu_validation": "pending; previous performance does not validate this exact cleaned source"
+}

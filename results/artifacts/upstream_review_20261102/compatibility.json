@@ -1,0 +1,20 @@
+{
+  "upstream_commit": "be09292f0904ae594c5eeca401a926baefb90be5",
+  "upstream_sha256": "c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da",
+  "tested_baseline_sha256": "a1d13e015969ce0b80a1024ba9e9703bfa50481cd9aa7d8f893f6cc955e657a1",
+  "sources_equal": false,
+  "changed_functions": [
+    "reduce_segments",
+    "unified_attention"
+  ],
+  "added_functions": [],
+  "removed_functions": [],
+  "gpu_validation_run": false,
+  "patch_apply_check": {
+    "returncode": 0,
+    "stderr": "Checking patch vllm/v1/attention/ops/triton_unified_attention.py...\nHunk #1 succeeded at 964 (offset 13 lines).\n"
+  },
+  "patched_syntax": "PASS",
+  "patched_upstream_sha256": "328d266e634f5ab86a9f38ade365b6b6f8e8f43287b9fe0563405dbe9426e2ce",
+  "reverse_exact": true
+}

@@ -1,0 +1,869 @@
+[
+  {
+    "query": "repo:vllm-project/vllm is:pr is:open \"triton\" \"attention\" \"warps\"",
+    "url": "https://api.github.com/search/issues?q=repo%3Avllm-project%2Fvllm%20is%3Apr%20is%3Aopen%20%22triton%22%20%22attention%22%20%22warps%22&per_page=50",
+    "retrieved": "2026-11-03T08:10:05.5402677Z",
+    "total_count": 50,
+    "incomplete_results": false,
+    "items": [
+      {
+        "number": 60317,
+        "title": "[Perf][Attention] Optimize Triton unified attention for head_dim=512 and sliding-window decode",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60317",
+        "state": "open",
+        "created_at": "2026-10-06T23:19:12Z",
+        "updated_at": "2026-11-02T13:48:40Z"
+      },
+      {
+        "number": 61630,
+        "title": "[XPU][Attention] Enable tuned large-head prefill config on XPU",
+        "html_url": "https://github.com/vllm-project/vllm/pull/61630",
+        "state": "open",
+        "created_at": "2026-10-14T13:10:47Z",
+        "updated_at": "2026-11-02T10:14:45Z"
+      },
+      {
+        "number": 63746,
+        "title": "[Perf][Attention] Larger prefill Q tile for Triton unified attention on sm80/sm89",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63746",
+        "state": "open",
+        "created_at": "2026-10-26T12:41:00Z",
+        "updated_at": "2026-10-26T12:52:58Z"
+      },
+      {
+        "number": 52684,
+        "title": "[ROCm] Tune gfx1100/gfx1151 unified attention for long prefill",
+        "html_url": "https://github.com/vllm-project/vllm/pull/52684",
+        "state": "open",
+        "created_at": "2026-08-18T02:51:13Z",
+        "updated_at": "2026-10-26T07:00:44Z"
+      },
+      {
+        "number": 58650,
+        "title": "[ROCm][Attention] Shape-aware split-KV and launch config for Triton DiffKV (gfx950)",
+        "html_url": "https://github.com/vllm-project/vllm/pull/58650",
+        "state": "open",
+        "created_at": "2026-09-25T02:01:40Z",
+        "updated_at": "2026-11-02T13:01:50Z"
+      },
+      {
+        "number": 64244,
+        "title": "[Perf][XPU][Kernel] Fix register spills in the Triton W8A8 INT8 GEMM above M = 64 (prefill GEMM 13 -> 206 TOPS)",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64244",
+        "state": "open",
+        "created_at": "2026-10-28T08:41:41Z",
+        "updated_at": "2026-10-31T20:27:16Z"
+      },
+      {
+        "number": 56450,
+        "title": "[ROCm][Perf] Encoder prefill attention on gfx1151: split-D head dims, alignment hint, launch config",
+        "html_url": "https://github.com/vllm-project/vllm/pull/56450",
+        "state": "open",
+        "created_at": "2026-09-11T11:51:17Z",
+        "updated_at": "2026-11-03T07:33:56Z"
+      },
+      {
+        "number": 64881,
+        "title": "[Kernel][XPU] Tensor-descriptor Q loads in Triton MLA decode attention",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64881",
+        "state": "open",
+        "created_at": "2026-10-31T13:49:16Z",
+        "updated_at": "2026-11-03T05:59:42Z"
+      },
+      {
+        "number": 60919,
+        "title": "[JIT][ROCm] Fully warmup GLM-5.3-Flash",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60919",
+        "state": "open",
+        "created_at": "2026-10-09T21:05:46Z",
+        "updated_at": "2026-10-30T20:42:48Z"
+      },
+      {
+        "number": 58177,
+        "title": "[Perf][Attention] Reuse KV loads across DiffKV prefill query positions",
+        "html_url": "https://github.com/vllm-project/vllm/pull/58177",
+        "state": "open",
+        "created_at": "2026-09-22T15:34:08Z",
+        "updated_at": "2026-10-11T18:25:46Z"
+      },
+      {
+        "number": 64190,
+        "title": "[Perf][XPU][Kernel] Use small-M tiles for the Triton W8A8 INT8 GEMM",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64190",
+        "state": "open",
+        "created_at": "2026-10-28T02:51:49Z",
+        "updated_at": "2026-10-28T09:42:28Z"
+      },
+      {
+        "number": 60531,
+        "title": "[Bugfix][Kernel] Preserve batch invariance in Triton unified attention on SM100",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60531",
+        "state": "open",
+        "created_at": "2026-10-08T03:18:37Z",
+        "updated_at": "2026-11-03T01:17:02Z"
+      },
+      {
+        "number": 63500,
+        "title": "[Bugfix] Don't initialize CUDA when importing the FLA ops",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63500",
+        "state": "open",
+        "created_at": "2026-10-24T17:04:32Z",
+        "updated_at": "2026-10-25T09:40:28Z"
+      },
+      {
+        "number": 45881,
+        "title": "[XPU][MiniMax-M3] Add XPU support for MSA sparse-attention path + tune gemma_rmsnorm for BMG",
+        "html_url": "https://github.com/vllm-project/vllm/pull/45881",
+        "state": "open",
+        "created_at": "2026-06-17T01:54:03Z",
+        "updated_at": "2026-08-19T22:19:29Z"
+      },
+      {
+        "number": 58861,
+        "title": "[Kimi-K3][ROCm] AttnRes: runtime strides, packed D loads, and per-phase launch tuning",
+        "html_url": "https://github.com/vllm-project/vllm/pull/58861",
+        "state": "open",
+        "created_at": "2026-09-26T22:14:27Z",
+        "updated_at": "2026-10-21T07:01:15Z"
+      },
+      {
+        "number": 60418,
+        "title": "[ROCm] [RDNA] [Perf] Add tuned configs for TRITON_ATTN kernel and swap places of TRITON_ATTN and ROCM_ATTN in priority list",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60418",
+        "state": "open",
+        "created_at": "2026-10-07T15:23:52Z",
+        "updated_at": "2026-11-02T18:00:17Z"
+      },
+      {
+        "number": 56232,
+        "title": "[ROCm][Perf] Tune the Triton unified-attention 2D path for gfx1151",
+        "html_url": "https://github.com/vllm-project/vllm/pull/56232",
+        "state": "open",
+        "created_at": "2026-09-10T08:07:43Z",
+        "updated_at": "2026-10-13T01:02:59Z"
+      },
+      {
+        "number": 62113,
+        "title": "[Perf][Attention] 16-byte-align per-token-head KV slots so Triton vectorizes loads",
+        "html_url": "https://github.com/vllm-project/vllm/pull/62113",
+        "state": "open",
+        "created_at": "2026-10-17T01:22:48Z",
+        "updated_at": "2026-10-27T03:23:25Z"
+      },
+      {
+        "number": 40792,
+        "title": "[Attention][TurboQuant] Optimize k8v4 decode attention with GQA head grouping",
+        "html_url": "https://github.com/vllm-project/vllm/pull/40792",
+        "state": "open",
+        "created_at": "2026-04-24T08:52:06Z",
+        "updated_at": "2026-10-04T06:01:22Z"
+      },
+      {
+        "number": 63642,
+        "title": "[Perf][Kernel] Reduce shared-memory staging for per-tensor FP8 KV dequantization",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63642",
+        "state": "open",
+        "created_at": "2026-10-26T02:51:14Z",
+        "updated_at": "2026-10-29T00:35:23Z"
+      },
+      {
+        "number": 62909,
+        "title": "[ROCm][Kernel] Optimize GDN Prefill with 16×16 MFMA on AMD GPUs for gfx942",
+        "html_url": "https://github.com/vllm-project/vllm/pull/62909",
+        "state": "open",
+        "created_at": "2026-10-21T13:36:29Z",
+        "updated_at": "2026-11-02T23:59:13Z"
+      },
+      {
+        "number": 49077,
+        "title": "TRITON_ATTN support for KV cache dtype fp8 on SM75 to pre-SM89",
+        "html_url": "https://github.com/vllm-project/vllm/pull/49077",
+        "state": "open",
+        "created_at": "2026-07-19T08:13:17Z",
+        "updated_at": "2026-10-26T02:59:00Z"
+      },
+      {
+        "number": 61434,
+        "title": "[Perf][Spec Decode] Defer GDN spec decode state stores to the next step",
+        "html_url": "https://github.com/vllm-project/vllm/pull/61434",
+        "state": "open",
+        "created_at": "2026-10-13T15:10:30Z",
+        "updated_at": "2026-10-29T06:07:24Z"
+      },
+      {
+        "number": 60504,
+        "title": "[Perf][MoE] Add tuned Triton FusedMoE configs for Gemma 4 26B-A4B (E=128)",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60504",
+        "state": "open",
+        "created_at": "2026-10-08T00:14:31Z",
+        "updated_at": "2026-10-18T20:44:31Z"
+      },
+      {
+        "number": 52468,
+        "title": "[Perf] Scale num_warps with tile size in Triton reshape-and-cache kernels",
+        "html_url": "https://github.com/vllm-project/vllm/pull/52468",
+        "state": "open",
+        "created_at": "2026-08-15T19:54:42Z",
+        "updated_at": "2026-08-24T15:30:36Z"
+      },
+      {
+        "number": 50817,
+        "title": "[Feature] Enable AITER MXFP4 MoE on gfx942 and optimize tile configurations for MI325X Target Kimi K3 running on MI325X",
+        "html_url": "https://github.com/vllm-project/vllm/pull/50817",
+        "state": "open",
+        "created_at": "2026-08-03T05:44:20Z",
+        "updated_at": "2026-09-07T01:40:08Z"
+      },
+      {
+        "number": 58141,
+        "title": "[Perf][Attention] DiffKV: group spec-verify only when the split-KV grid is large",
+        "html_url": "https://github.com/vllm-project/vllm/pull/58141",
+        "state": "open",
+        "created_at": "2026-09-22T11:00:53Z",
+        "updated_at": "2026-10-10T06:58:37Z"
+      },
+      {
+        "number": 59010,
+        "title": "[Perf][Kernel] Qwen4Exp QSA: SM90 native sparse prefill kernel",
+        "html_url": "https://github.com/vllm-project/vllm/pull/59010",
+        "state": "open",
+        "created_at": "2026-09-28T10:43:33Z",
+        "updated_at": "2026-10-30T12:24:05Z"
+      },
+      {
+        "number": 51685,
+        "title": "[Bugfix][Kernel] Take a native fp8 KV cache in TRITON_MLA, and fold the non-causal decode",
+        "html_url": "https://github.com/vllm-project/vllm/pull/51685",
+        "state": "open",
+        "created_at": "2026-08-10T14:03:11Z",
+        "updated_at": "2026-08-30T06:40:49Z"
+      },
+      {
+        "number": 63891,
+        "title": "[ROCm][Perf][DSv4.1] Run DSpark's fused Markov sampling on gfx950 with --monokernel",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63891",
+        "state": "open",
+        "created_at": "2026-10-27T00:56:39Z",
+        "updated_at": "2026-11-03T02:24:50Z"
+      },
+      {
+        "number": 50106,
+        "title": "[ROCm][Perf] DeepSeek-V4 skip ragged layout packing for topk indices in sparse attn prefill",
+        "html_url": "https://github.com/vllm-project/vllm/pull/50106",
+        "state": "open",
+        "created_at": "2026-07-28T08:01:29Z",
+        "updated_at": "2026-09-04T01:18:13Z"
+      },
+      {
+        "number": 53337,
+        "title": "[Kernel] Add tuned Mamba selective_state_update config for NVIDIA Thor (SM110)",
+        "html_url": "https://github.com/vllm-project/vllm/pull/53337",
+        "state": "open",
+        "created_at": "2026-08-22T01:19:38Z",
+        "updated_at": "2026-08-22T10:43:21Z"
+      },
+      {
+        "number": 60893,
+        "title": "[ROCm][Kernel] Add fused MoE int4_w4a16 config for E=128,N=704 on AMD Radeon AI PRO R9700",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60893",
+        "state": "open",
+        "created_at": "2026-10-09T17:11:32Z",
+        "updated_at": "2026-10-09T17:12:10Z"
+      },
+      {
+        "number": 64325,
+        "title": "[ROCm][Perf] Defer GDN spec decode state stores in the Triton MTP kernel",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64325",
+        "state": "open",
+        "created_at": "2026-10-28T17:43:52Z",
+        "updated_at": "2026-10-29T03:50:23Z"
+      },
+      {
+        "number": 55459,
+        "title": "[Bugfix][DSv4] Add missing Hadamard rotation to sparse indexer quant kernels",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55459",
+        "state": "open",
+        "created_at": "2026-09-05T10:50:00Z",
+        "updated_at": "2026-09-08T16:58:46Z"
+      },
+      {
+        "number": 57925,
+        "title": "[ROCm][DO NOT MERGE] RDNA3 (gfx1100) full inference stack — tracking branch for splitting into landable PRs",
+        "html_url": "https://github.com/vllm-project/vllm/pull/57925",
+        "state": "open",
+        "created_at": "2026-09-21T10:24:28Z",
+        "updated_at": "2026-11-03T02:41:38Z"
+      },
+      {
+        "number": 41446,
+        "title": "[Kernel][AMD] Optimize GatedDeltaNet FLA prefill kernels on MI300X",
+        "html_url": "https://github.com/vllm-project/vllm/pull/41446",
+        "state": "open",
+        "created_at": "2026-05-01T05:17:56Z",
+        "updated_at": "2026-10-04T02:18:39Z"
+      },
+      {
+        "number": 49026,
+        "title": "[Bugfix][Platform] sm12x: add FLASHMLA_SPARSE (Triton sparse-MLA) to the MLA-sparse backend candidate list — flashinfer sparse_mla_sm120 livelocks on GB10",
+        "html_url": "https://github.com/vllm-project/vllm/pull/49026",
+        "state": "open",
+        "created_at": "2026-07-18T10:27:28Z",
+        "updated_at": "2026-09-02T09:05:57Z"
+      },
+      {
+        "number": 64120,
+        "title": "[ROCm][DSv4.1] MXFP4 compressed KV cache (mxfp4_ds_mla) on gfx950",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64120",
+        "state": "open",
+        "created_at": "2026-10-27T19:35:11Z",
+        "updated_at": "2026-11-03T00:44:06Z"
+      },
+      {
+        "number": 65110,
+        "title": "[Perf][HY4] Speed up the iHC pre reduction with M-blocked and split-K paths",
+        "html_url": "https://github.com/vllm-project/vllm/pull/65110",
+        "state": "open",
+        "created_at": "2026-11-02T08:11:32Z",
+        "updated_at": "2026-11-02T09:25:29Z"
+      },
+      {
+        "number": 47348,
+        "title": "[Kernel] Optimize CuTeDSL DCP top-k merge",
+        "html_url": "https://github.com/vllm-project/vllm/pull/47348",
+        "state": "open",
+        "created_at": "2026-07-01T22:10:07Z",
+        "updated_at": "2026-09-07T17:07:48Z"
+      },
+      {
+        "number": 63540,
+        "title": "[Perf][DSv4] Process 4 heads per program in fused_inv_rope_fp8_quant",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63540",
+        "state": "open",
+        "created_at": "2026-10-25T03:42:42Z",
+        "updated_at": "2026-10-25T06:11:58Z"
+      },
+      {
+        "number": 63562,
+        "title": "[ROCm][Bugfix][Perf] Route AutoAWQ checkpoints to the RDNA W4A16 kernel and retune gfx12 small-M tiles",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63562",
+        "state": "open",
+        "created_at": "2026-10-25T09:17:12Z",
+        "updated_at": "2026-10-30T00:37:04Z"
+      },
+      {
+        "number": 60478,
+        "title": "[Perf][Model][Multimodal] Batch Gemma 4 vision pooler and fuse vision/audio RMSNorm and 2D RoPE",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60478",
+        "state": "open",
+        "created_at": "2026-10-07T21:35:30Z",
+        "updated_at": "2026-10-19T09:21:32Z"
+      },
+      {
+        "number": 64263,
+        "title": "[Perf][ROCm] Fuse hyperconnection up projection and gate mix on AMD",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64263",
+        "state": "open",
+        "created_at": "2026-10-28T10:25:56Z",
+        "updated_at": "2026-10-28T12:45:35Z"
+      },
+      {
+        "number": 54993,
+        "title": "[Feature][Mamba] Support batch-invariant Mamba2 prefill and recovery",
+        "html_url": "https://github.com/vllm-project/vllm/pull/54993",
+        "state": "open",
+        "created_at": "2026-09-02T17:07:37Z",
+        "updated_at": "2026-11-02T21:31:39Z"
+      },
+      {
+        "number": 63821,
+        "title": "[ROCm][Perf][DSv4.1] TP1 MXFP8 GEMM tiles and a pre-quantized wo_b input for DEP8 on MI355X",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63821",
+        "state": "open",
+        "created_at": "2026-10-26T19:40:08Z",
+        "updated_at": "2026-11-02T18:58:19Z"
+      },
+      {
+        "number": 64980,
+        "title": "[Perf] W8A16 skinny GEMM for block-FP8 linear layers at 1-4 tokens on Hopper",
+        "html_url": "https://github.com/vllm-project/vllm/pull/64980",
+        "state": "open",
+        "created_at": "2026-11-01T12:02:56Z",
+        "updated_at": "2026-11-01T18:26:49Z"
+      },
+      {
+        "number": 56082,
+        "title": "[Kimi-K3] Reduce RecoverSSM state commit overhead",
+        "html_url": "https://github.com/vllm-project/vllm/pull/56082",
+        "state": "open",
+        "created_at": "2026-09-09T13:15:27Z",
+        "updated_at": "2026-10-17T00:53:39Z"
+      },
+      {
+        "number": 55122,
+        "title": "[Kernel] persistent_topk: deterministic select, faster than the exact-topk workaround",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55122",
+        "state": "open",
+        "created_at": "2026-09-03T10:06:09Z",
+        "updated_at": "2026-11-02T21:31:41Z"
+      }
+    ]
+  },
+  {
+    "query": "repo:vllm-project/vllm is:pr is:open \"SM75\"",
+    "url": "https://api.github.com/search/issues?q=repo%3Avllm-project%2Fvllm%20is%3Apr%20is%3Aopen%20%22SM75%22&per_page=50",
+    "retrieved": "2026-11-03T08:10:06.9425987Z",
+    "total_count": 32,
+    "incomplete_results": false,
+    "items": [
+      {
+        "number": 56660,
+        "title": "Enable ModelOpt FP8 on SM75",
+        "html_url": "https://github.com/vllm-project/vllm/pull/56660",
+        "state": "open",
+        "created_at": "2026-09-13T03:49:31Z",
+        "updated_at": "2026-10-09T23:21:46Z"
+      },
+      {
+        "number": 55380,
+        "title": "[Turing] Restore flashinfer support for SM75",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55380",
+        "state": "open",
+        "created_at": "2026-09-04T18:03:20Z",
+        "updated_at": "2026-10-30T17:20:27Z"
+      },
+      {
+        "number": 65003,
+        "title": "[WIP][Quantization] Triton kernels for ModelOpt IQ2_XXS / Q8_0 block weights on SM75+",
+        "html_url": "https://github.com/vllm-project/vllm/pull/65003",
+        "state": "open",
+        "created_at": "2026-11-01T16:00:02Z",
+        "updated_at": "2026-11-02T20:23:03Z"
+      },
+      {
+        "number": 60785,
+        "title": "[Bugfix][Attention] Fall back when FlashInfer attention JIT is unavailable",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60785",
+        "state": "open",
+        "created_at": "2026-10-09T06:16:26Z",
+        "updated_at": "2026-10-21T08:17:19Z"
+      },
+      {
+        "number": 61015,
+        "title": "[Misc][Attention] Warn when Triton attention is auto-selected on pre-…",
+        "html_url": "https://github.com/vllm-project/vllm/pull/61015",
+        "state": "open",
+        "created_at": "2026-10-10T17:20:43Z",
+        "updated_at": "2026-10-16T13:43:49Z"
+      },
+      {
+        "number": 55173,
+        "title": "[Kernel] Add portable Triton FP8 E4M3 conversions",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55173",
+        "state": "open",
+        "created_at": "2026-09-03T16:09:19Z",
+        "updated_at": "2026-10-09T22:04:37Z"
+      },
+      {
+        "number": 49077,
+        "title": "TRITON_ATTN support for KV cache dtype fp8 on SM75 to pre-SM89",
+        "html_url": "https://github.com/vllm-project/vllm/pull/49077",
+        "state": "open",
+        "created_at": "2026-07-19T08:13:17Z",
+        "updated_at": "2026-10-26T02:59:00Z"
+      },
+      {
+        "number": 54267,
+        "title": "[Bugfix] Disable FlashInfer on sm_120 when the CUDA toolkit is older than 12.9",
+        "html_url": "https://github.com/vllm-project/vllm/pull/54267",
+        "state": "open",
+        "created_at": "2026-08-28T20:37:34Z",
+        "updated_at": "2026-10-10T13:08:12Z"
+      },
+      {
+        "number": 50751,
+        "title": "[Doc] Troubleshooting: FlashInfer JIT failure on a GPU newer than the local CUDA toolkit",
+        "html_url": "https://github.com/vllm-project/vllm/pull/50751",
+        "state": "open",
+        "created_at": "2026-08-02T16:14:27Z",
+        "updated_at": "2026-08-24T12:25:36Z"
+      },
+      {
+        "number": 55184,
+        "title": "Fix/dsv4 pre-sm89/sm90 (software fp8) sparse mla omnibus",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55184",
+        "state": "open",
+        "created_at": "2026-09-03T17:08:24Z",
+        "updated_at": "2026-10-10T00:03:15Z"
+      },
+      {
+        "number": 43577,
+        "title": "fix(turboquant): use SDPA prefill fallback on pre-Ampere GPUs",
+        "html_url": "https://github.com/vllm-project/vllm/pull/43577",
+        "state": "open",
+        "created_at": "2026-05-25T07:51:45Z",
+        "updated_at": "2026-08-13T23:20:56Z"
+      },
+      {
+        "number": 51054,
+        "title": "Add feature to support deepseek v4 flash on sm75 turing (2080ti)",
+        "html_url": "https://github.com/vllm-project/vllm/pull/51054",
+        "state": "open",
+        "created_at": "2026-08-04T16:22:14Z",
+        "updated_at": "2026-08-20T03:50:57Z"
+      },
+      {
+        "number": 46943,
+        "title": "Update flashinfer compute support to 7.5",
+        "html_url": "https://github.com/vllm-project/vllm/pull/46943",
+        "state": "open",
+        "created_at": "2026-06-28T07:30:56Z",
+        "updated_at": "2026-07-24T04:27:24Z"
+      },
+      {
+        "number": 45829,
+        "title": "TRITON_ATTN support for KV cache dtype fp8 on sm75 to pre-sm89",
+        "html_url": "https://github.com/vllm-project/vllm/pull/45829",
+        "state": "open",
+        "created_at": "2026-06-16T14:14:18Z",
+        "updated_at": "2026-10-09T01:00:25Z"
+      },
+      {
+        "number": 65165,
+        "title": "[Quantization] Extend int8_per_channel_weight_only to LinearBase.",
+        "html_url": "https://github.com/vllm-project/vllm/pull/65165",
+        "state": "open",
+        "created_at": "2026-11-02T13:44:46Z",
+        "updated_at": "2026-11-02T15:11:15Z"
+      },
+      {
+        "number": 55177,
+        "title": "Fix/dsv4 sparse mla portability",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55177",
+        "state": "open",
+        "created_at": "2026-09-03T16:33:16Z",
+        "updated_at": "2026-10-10T00:03:16Z"
+      },
+      {
+        "number": 55651,
+        "title": "[Bugfix][Kernel] Skip FlashInfer kernels that cannot run on the local CUDA toolkit",
+        "html_url": "https://github.com/vllm-project/vllm/pull/55651",
+        "state": "open",
+        "created_at": "2026-09-07T04:41:38Z",
+        "updated_at": "2026-10-27T18:58:55Z"
+      },
+      {
+        "number": 57043,
+        "title": "[Docs][Hardware][NVIDIA] Document GTX 16-series FP16 performance",
+        "html_url": "https://github.com/vllm-project/vllm/pull/57043",
+        "state": "open",
+        "created_at": "2026-09-15T17:00:48Z",
+        "updated_at": "2026-09-15T17:09:45Z"
+      },
+      {
+        "number": 54758,
+        "title": "[Bugfix] Derive FA version from the worker's own device, not device 0",
+        "html_url": "https://github.com/vllm-project/vllm/pull/54758",
+        "state": "open",
+        "created_at": "2026-09-01T11:11:14Z",
+        "updated_at": "2026-09-01T11:11:50Z"
+      },
+      {
+        "number": 59516,
+        "title": "[Bugfix][Quantization] Set orig_dtype in ModelOpt FP8 channel/block schemes",
+        "html_url": "https://github.com/vllm-project/vllm/pull/59516",
+        "state": "open",
+        "created_at": "2026-09-30T23:39:00Z",
+        "updated_at": "2026-10-21T06:37:32Z"
+      },
+      {
+        "number": 38066,
+        "title": "feat(quantization): fix W4A8-INT activation quantization and int4 support in Marlin kernel",
+        "html_url": "https://github.com/vllm-project/vllm/pull/38066",
+        "state": "open",
+        "created_at": "2026-03-25T04:06:02Z",
+        "updated_at": "2026-10-29T01:36:51Z"
+      },
+      {
+        "number": 61324,
+        "title": "[BugFix][Quantization] Surface FP8 kernel rejection reasons for fp8_per_channel",
+        "html_url": "https://github.com/vllm-project/vllm/pull/61324",
+        "state": "open",
+        "created_at": "2026-10-13T04:08:20Z",
+        "updated_at": "2026-10-31T19:32:00Z"
+      },
+      {
+        "number": 52115,
+        "title": "[Bugfix][Model] Preserve Step3-VL zero-patch CUDA graph outputs",
+        "html_url": "https://github.com/vllm-project/vllm/pull/52115",
+        "state": "open",
+        "created_at": "2026-08-13T07:10:24Z",
+        "updated_at": "2026-08-17T07:59:00Z"
+      },
+      {
+        "number": 60955,
+        "title": "[Bugfix][Test] Run the FlashInfer prefill tests causally, like their reference",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60955",
+        "state": "open",
+        "created_at": "2026-10-10T04:20:04Z",
+        "updated_at": "2026-10-28T19:20:46Z"
+      },
+      {
+        "number": 62064,
+        "title": "[Model] MuseSpark: Ampere (sm80) + AutoRound/GPTQ INT4 experts",
+        "html_url": "https://github.com/vllm-project/vllm/pull/62064",
+        "state": "open",
+        "created_at": "2026-10-16T18:11:17Z",
+        "updated_at": "2026-10-16T20:07:02Z"
+      },
+      {
+        "number": 63410,
+        "title": "[Bugfix][MRV2] Fix FULL profiling context",
+        "html_url": "https://github.com/vllm-project/vllm/pull/63410",
+        "state": "open",
+        "created_at": "2026-10-23T21:15:11Z",
+        "updated_at": "2026-10-30T13:48:38Z"
+      },
+      {
+        "number": 44868,
+        "title": "[Bugfix] Refresh forward-context tensors before FULL CUDA graph replay",
+        "html_url": "https://github.com/vllm-project/vllm/pull/44868",
+        "state": "open",
+        "created_at": "2026-06-08T11:09:45Z",
+        "updated_at": "2026-08-20T00:57:29Z"
+      },
+      {
+        "number": 51537,
+        "title": "[Perf] Rotate q/k as a packed zero-copy view in Qwen-VL vision attention",
+        "html_url": "https://github.com/vllm-project/vllm/pull/51537",
+        "state": "open",
+        "created_at": "2026-08-09T07:55:49Z",
+        "updated_at": "2026-11-02T13:24:00Z"
+      },
+      {
+        "number": 53055,
+        "title": "[Bugfix][Kernels] Guard DeepGEMM in mhc_pre_broadcast_tilelang with a torch fallback",
+        "html_url": "https://github.com/vllm-project/vllm/pull/53055",
+        "state": "open",
+        "created_at": "2026-08-20T05:52:30Z",
+        "updated_at": "2026-11-02T01:03:16Z"
+      },
+      {
+        "number": 39018,
+        "title": "fix(attention): fix high head dim model(Gemma4) support on limited shared memory",
+        "html_url": "https://github.com/vllm-project/vllm/pull/39018",
+        "state": "open",
+        "created_at": "2026-04-05T06:43:04Z",
+        "updated_at": "2026-10-28T07:46:58Z"
+      },
+      {
+        "number": 60317,
+        "title": "[Perf][Attention] Optimize Triton unified attention for head_dim=512 and sliding-window decode",
+        "html_url": "https://github.com/vllm-project/vllm/pull/60317",
+        "state": "open",
+        "created_at": "2026-10-06T23:19:12Z",
+        "updated_at": "2026-11-02T13:48:40Z"
+      },
+      {
+        "number": 46329,
+        "title": "[Attention] Gemma 4 NVFP4 VO split and calibrated KV loading",
+        "html_url": "https://github.com/vllm-project/vllm/pull/46329",
+        "state": "open",
+        "created_at": "2026-06-22T02:19:37Z",
+        "updated_at": "2026-10-22T16:04:12Z"
+      }
+    ]
+  },
+  {
+    "query": "repo:vllm-project/vllm is:issue \"T4\" \"unified attention\"",
+    "url": "https://api.github.com/search/issues?q=repo%3Avllm-project%2Fvllm%20is%3Aissue%20%22T4%22%20%22unified%20attention%22&per_page=50",
+    "retrieved": "2026-11-03T08:10:08.2571768Z",
+    "total_count": 23,
+    "incomplete_results": false,
+    "items": [
+      {
+        "number": 38918,
+        "title": "[Usage]: Gemma4 on Turing GPUs (SM 7.5): all attention backends hit shared memory limits",
+        "html_url": "https://github.com/vllm-project/vllm/issues/38918",
+        "state": "open",
+        "created_at": "2026-04-03T15:05:24Z",
+        "updated_at": "2026-09-22T15:22:50Z"
+      },
+      {
+        "number": 57712,
+        "title": "[Feature]: OutOfResources: shared memory (98304 > 65536) on Turing (SM75) — global attention layers with head_dim=512",
+        "html_url": "https://github.com/vllm-project/vllm/issues/57712",
+        "state": "open",
+        "created_at": "2026-09-19T19:11:45Z",
+        "updated_at": "2026-10-04T14:02:52Z"
+      },
+      {
+        "number": 36802,
+        "title": "[Bug]: Tesla T4 GPU - triton.runtime.errors.OutOfResources: out of resource: shared memory, Required: 81920, Hardware limit: 65536. Reducing block sizes or `num_stages`",
+        "html_url": "https://github.com/vllm-project/vllm/issues/36802",
+        "state": "open",
+        "created_at": "2026-03-11T16:21:59Z",
+        "updated_at": "2026-09-28T07:27:06Z"
+      },
+      {
+        "number": 60821,
+        "title": "[Performance]: Triton-based attention runs without tensor cores on Turing (SM75) since Triton 3.3, so T4 prefill is up to 15x slower than FlashInfer",
+        "html_url": "https://github.com/vllm-project/vllm/issues/60821",
+        "state": "open",
+        "created_at": "2026-10-09T09:30:32Z",
+        "updated_at": "2026-10-10T17:30:19Z"
+      },
+      {
+        "number": 32653,
+        "title": "[Usage]: CPU offload still results in out of VRAM error (Unsloth's DeepSeek R1)",
+        "html_url": "https://github.com/vllm-project/vllm/issues/32653",
+        "state": "open",
+        "created_at": "2026-01-20T08:51:17Z",
+        "updated_at": "2026-10-29T01:39:29Z"
+      },
+      {
+        "number": 43009,
+        "title": "[Bug]: Triton kernel JIT compilation during inference",
+        "html_url": "https://github.com/vllm-project/vllm/issues/43009",
+        "state": "open",
+        "created_at": "2026-05-18T19:24:57Z",
+        "updated_at": "2026-10-30T05:53:58Z"
+      },
+      {
+        "number": 63336,
+        "title": "[RFC]: MoRIIO transfer contract: safe KV reclamation and bounded failure for P/D (READ and WRITE)",
+        "html_url": "https://github.com/vllm-project/vllm/issues/63336",
+        "state": "open",
+        "created_at": "2026-10-23T11:53:15Z",
+        "updated_at": "2026-10-23T11:58:57Z"
+      },
+      {
+        "number": 30828,
+        "title": "[Bug]: The tokenizer you are loading from '/models/GLM-4.6V-Flash' with an incorrect regex pattern: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/discussions/84#69121093e8b480e709447d5e. This will lead to incorrect tokenization.",
+        "html_url": "https://github.com/vllm-project/vllm/issues/30828",
+        "state": "closed",
+        "created_at": "2025-12-17T01:51:51Z",
+        "updated_at": "2026-06-05T02:21:48Z"
+      },
+      {
+        "number": 29373,
+        "title": "[Bug]: Multinode inference request with Ray and vLLM crashes - regression from vLLM v0.7.3",
+        "html_url": "https://github.com/vllm-project/vllm/issues/29373",
+        "state": "closed",
+        "created_at": "2025-11-25T05:01:15Z",
+        "updated_at": "2026-08-16T02:02:48Z"
+      },
+      {
+        "number": 25172,
+        "title": "[Feature]: FlexAttention + encoder_decoder support",
+        "html_url": "https://github.com/vllm-project/vllm/issues/25172",
+        "state": "closed",
+        "created_at": "2025-09-18T13:59:45Z",
+        "updated_at": "2026-05-16T02:20:23Z"
+      },
+      {
+        "number": 44379,
+        "title": "[Bug]: [v0.22] Crash when calling API to inference to a GGUF model",
+        "html_url": "https://github.com/vllm-project/vllm/issues/44379",
+        "state": "closed",
+        "created_at": "2026-06-03T03:52:06Z",
+        "updated_at": "2026-08-12T06:19:35Z"
+      },
+      {
+        "number": 15853,
+        "title": "[Bug]: [V1] Testla T4 cannot work for V1",
+        "html_url": "https://github.com/vllm-project/vllm/issues/15853",
+        "state": "closed",
+        "created_at": "2025-04-01T06:37:50Z",
+        "updated_at": "2026-03-04T14:00:48Z"
+      },
+      {
+        "number": 29743,
+        "title": "[Feature]: Turing support in Qwen3-VL backends",
+        "html_url": "https://github.com/vllm-project/vllm/issues/29743",
+        "state": "closed",
+        "created_at": "2025-11-30T08:14:39Z",
+        "updated_at": "2026-03-31T02:19:31Z"
+      },
+      {
+        "number": 32897,
+        "title": "[Bug]: PaddleOCR-VL crash",
+        "html_url": "https://github.com/vllm-project/vllm/issues/32897",
+        "state": "closed",
+        "created_at": "2026-01-23T01:53:12Z",
+        "updated_at": "2026-06-13T02:21:15Z"
+      },
+      {
+        "number": 14040,
+        "title": "[Bug]: RuntimeError: ('Quantization scheme is not supported for ', 'the current GPU. Min capability: 80. ', 'Current capability: 75.')",
+        "html_url": "https://github.com/vllm-project/vllm/issues/14040",
+        "state": "closed",
+        "created_at": "2025-02-28T13:18:24Z",
+        "updated_at": "2026-01-24T02:16:10Z"
+      },
+      {
+        "number": 29265,
+        "title": "[Bug]: ValueError: Current node has no GPU available",
+        "html_url": "https://github.com/vllm-project/vllm/issues/29265",
+        "state": "closed",
+        "created_at": "2025-11-23T11:57:48Z",
+        "updated_at": "2026-01-09T02:45:04Z"
+      },
+      {
+        "number": 22843,
+        "title": "[Bug]: vLLM (AsyncLLMEngine, LLM) engine initialization fails when using runai_streamer",
+        "html_url": "https://github.com/vllm-project/vllm/issues/22843",
+        "state": "closed",
+        "created_at": "2025-08-13T17:18:10Z",
+        "updated_at": "2026-01-27T18:08:21Z"
+      },
+      {
+        "number": 16656,
+        "title": "[Bug]: Main branch code reasoning reports an error in h100 inference",
+        "html_url": "https://github.com/vllm-project/vllm/issues/16656",
+        "state": "closed",
+        "created_at": "2025-04-15T10:09:28Z",
+        "updated_at": "2025-08-22T02:25:19Z"
+      },
+      {
+        "number": 24940,
+        "title": "[Bug]: do not work when upgrade to v0.10.2 on dual turing GPUs",
+        "html_url": "https://github.com/vllm-project/vllm/issues/24940",
+        "state": "closed",
+        "created_at": "2025-09-16T05:56:52Z",
+        "updated_at": "2025-10-26T01:51:56Z"
+      },
+      {
+        "number": 15877,
+        "title": "[Bug]: CPU offload not working for vllm serve",
+        "html_url": "https://github.com/vllm-project/vllm/issues/15877",
+        "state": "closed",
+        "created_at": "2025-04-01T10:44:14Z",
+        "updated_at": "2025-09-08T02:53:22Z"
+      },
+      {
+        "number": 17797,
+        "title": "[Bug]: Assertion error when using Whisper with `--max-num-seqs`",
+        "html_url": "https://github.com/vllm-project/vllm/issues/17797",
+        "state": "closed",
+        "created_at": "2025-05-07T13:22:40Z",
+        "updated_at": "2025-09-03T10:30:20Z"
+      },
+      {
+        "number": 17875,
+        "title": "[Bug]: V1 on AMD MI300A complains that cupy is not present",
+        "html_url": "https://github.com/vllm-project/vllm/issues/17875",
+        "state": "closed",
+        "created_at": "2025-05-09T03:05:36Z",
+        "updated_at": "2025-09-08T02:52:26Z"
+      },
+      {
+        "number": 11654,
+        "title": "[Bug]: Getting error 500 while requesting to `/v1/completions`",
+        "html_url": "https://github.com/vllm-project/vllm/issues/11654",
+        "state": "closed",
+        "created_at": "2024-12-31T08:11:02Z",
+        "updated_at": "2025-01-01T06:41:15Z"
+      }
+    ]
+  }
+]

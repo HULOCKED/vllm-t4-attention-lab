@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "archive_sha256": "85098a8b5e2ff1e5e693ebfa436fdb5dbf8df0f4db16297cee35a6e0b02b57db",
+  "files_verified": 9,
+  "functions_verified": 104,
+  "exact_launched_symbol_has_hmma": true,
+  "matched_functions": [
+    {
+      "name": "void flashinfer::BatchPrefillWithPagedKVCacheKernel<true, flashinfer::KernelTraits<(flashinfer::MaskMode)1, 128u, 2u, 4u, 4u, 4u, 4u, 1u, (flashinfer::PosEncodingMode)0, __half, __half, __half, float, int, flashinfer::DefaultAttention<false, false, false, false>, true>, PagedParams>(PagedParams)",
+      "hmma_static": 272,
+      "matched_launched_kernels": [
+        "void flashinfer::BatchPrefillWithPagedKVCacheKernel<true, flashinfer::KernelTraits<(flashinfer::MaskMode)1, 128u, 2u, 4u, 4u, 4u, 4u, 1u, (flashinfer::PosEncodingMode)0, __half, __half, __half, float, int, flashinfer::DefaultAttention<false, false, false, false>, true>, PagedParams>(PagedParams)"
+      ]
+    }
+  ],
+  "binary_sha256": "cbbfbacfbe50a32de31b338913f5059b1d7443bec7d9af96ed434942b7f5078f",
+  "correctness": {
+    "max_abs_error": 0.0009262561798095703,
+    "max_scaled_error": 0.10044006258249283
+  },
+  "source_unchanged": true,
+  "limitation": "Static SM75 SASS plus an exact runtime symbol match; not dynamic instruction counts or hardware utilization counters."
+}
