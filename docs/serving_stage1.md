@@ -2,6 +2,8 @@
 
 本阶段承接原项目提交 `cda611d`。旧 Triton 策略的正确性、单算子和 HTTP A/B/A 已归档。旧实验并发为 1、非流式、每请求只生成 1 个 token，提供原版与 2-warps 的端到端比较。新的问题是持续 Decode 和多个请求共用 GPU 时，时间分别花在请求队列、CPU 提交和 GPU 执行的哪里。
 
+正式 T4 系统基线已完成，见 [2026-11-15 采集结果与瓶颈假设](../results/t4_serving_stage1_20261115_summary.md)。
+
 ## 先看一份已有 GPU trace
 
 下表从 [固定 wheel A/B/A 原始归档](../results/artifacts/attention_upstream_e2e_20261103/evidence.zip)中的三份 **q964、1 个输出 token** 的 PyTorch Profiler trace 重算。时间从首个记录的 GPU 活动起点到最后一个记录的 GPU 活动终点。GPU 活动按时间区间取并集，避免多个 stream 的重叠部分重复计时。
