@@ -27,6 +27,17 @@ def read_json(data):
     return json.loads(data)
 
 
+def gpu_step_spans(events):
+    steps = defaultdict(list)
+    for event in events:
+        if (event.get('cat') == 'gpu_user_annotation' and
+                re.fullmatch(r'execute_context_\d+\(\d+\)_generation_\d+\(\d+\)', event['name'])):
+            steps[event['name']].append(event['dur'])
+    return {name: dict(count=len(spans), min_us=round(min(spans), 3),
+                       p50_us=round(statistics.median(spans), 3), max_us=round(max(spans), 3))
+            for name, spans in sorted(steps.items())}
+
+
 def analyze_trace(events):
     complete = [e for e in events if e.get('ph') == 'X' and e.get('dur', 0) > 0]
     gpu = sorted((e for e in complete if e.get('cat') in ('kernel', 'gpu_memcpy', 'gpu_memset')),
@@ -77,6 +88,7 @@ def analyze_trace(events):
                 kernel_count=len(kernels), memory_event_count=len(gpu) - len(kernels),
                 top_kernel_sum_us=[[name, round(us, 3)] for name, us in kernel_times.most_common(8)],
                 user_annotations=annotations.most_common(12),
+                gpu_step_annotation_spans=gpu_step_spans(complete),
                 host_launch_apis=host_table(launches), host_sync_apis=host_table(syncs),
                 longest_sync_scopes=[dict(api=e['name'], duration_us=round(e['dur'], 3),
                                           gpu_active_overlap_us=round(busy_overlap(e), 3))
@@ -110,6 +122,31 @@ def phase_means(before, after):
             count = b[1] - a[1]
             result[metric] = dict(observations=count, mean_ms=1000 * (b[0] - a[0]) / count)
     return result
+
+
+def compare_stream_gaps(rows, threshold_ms=50):
+    # The single-output requests are the long-prefill workload in this matrix.
+    windows = [dict(index=row['index'], send_ms=row['started_ms'],
+                    first_token_ms=row['started_ms'] + row['chunks'][0]['ms'])
+               for row in rows if row['output_length'] == 1]
+    gaps = []
+    for row in rows:
+        for ordinal, (left, right) in enumerate(zip(row['chunks'], row['chunks'][1:]), start=1):
+            duration = right['ms'] - left['ms']
+            if duration < threshold_ms:
+                continue
+            start = row['started_ms'] + left['ms']
+            end = row['started_ms'] + right['ms']
+            overlaps = [dict(index=w['index'], overlap_ms=round(
+                min(end, w['first_token_ms']) - max(start, w['send_ms']), 6),
+                gap_end_minus_first_token_ms=round(end - w['first_token_ms'], 6))
+                for w in windows if w['send_ms'] < end and start < w['first_token_ms']]
+            gaps.append(dict(index=row['index'], after_output_event=ordinal,
+                             start_ms=round(start, 6), end_ms=round(end, 6),
+                             duration_ms=round(duration, 6), overlapping_long_requests=overlaps))
+    return dict(threshold_ms=threshold_ms, long_request_client_windows=windows,
+                gaps_concurrent_with_long_request=sum(bool(g['overlapping_long_requests']) for g in gaps),
+                gaps=gaps)
 
 
 def audit(archive):
@@ -146,7 +183,10 @@ def audit(archive):
             shapes = summarize_shapes(rows, item['summary']['duration_ms'])
             require(shapes == item['by_shape'], f'{tag}: shape metrics differ')
             data[tag] = dict(client=recomputed, by_shape=shapes, server_phase=phase_means(
-                z.read(tag + '-before.prom').decode(), z.read(tag + '-after.prom').decode()))
+                z.read(tag + '-before.prom').decode(), z.read(tag + '-after.prom').decode()),
+                stream_gap_overlap=compare_stream_gaps(rows))
+        profile_workloads = {case: compare_stream_gaps(json.loads(z.read(f'profile-{case}.json'))['requests'])
+                             for case in report['profile_cases']}
         expected_profiles = {'prefill_c1'} if report['smoke'] else {'prefill_c1', 'decode_c1', 'mixed_c4'}
         require(set(report['profile_cases']) == expected_profiles, 'Incomplete diagnostic matrix')
         profiles = {case: {name: analyze_trace(read_json(z.read(name))['traceEvents']) for name in files}
@@ -154,7 +194,7 @@ def audit(archive):
         for case, files in profiles.items():
             require(any(trace['status'] == 'ok' for trace in files.values()), f'{case}: no GPU activity')
         return dict(status='PASS', smoke=report['smoke'], files_verified=len(manifest),
-                    benchmark=data, diagnostic_traces=profiles)
+                    benchmark=data, diagnostic_client_gaps=profile_workloads, diagnostic_traces=profiles)
 
 
 if __name__ == '__main__':

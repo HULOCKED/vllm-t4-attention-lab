@@ -41,9 +41,24 @@ GPU 活动  [kernel][kernel][kernel] · [kernel][kernel] …
 
 现有证据把排查重点放在混跑中的服务节奏。假设是长 Prefill 被调度进某个 Decode 步，延长了同一批次的执行，令在跑的短请求晚收到下一个 token。当前混合基线和纯短基线的长短组成不同，Profiler 又在独立请求上运行，因此仍需把**同一轮**的长请求注入时点、调度器的每请求 token 数、GPU 运行区间、短请求相邻 token 时点串起来。若出现长等待且 GPU 同时跑长 Prefill，再测分块如何影响 Decode 尾延迟，并量出长请求 TTFT 和总吞吐的代价。
 
+## 本地时间对齐
+
+把每条请求的 `started_ms` 加到相对 token 时间，统一到各轮客户端的时钟。用 50 ms 筛出明显长于纯短组的流式间隔，三轮混跑共 26 次（8、9、9），纯短并发 4 共 0 次。26 次全部与某条 1536-token 请求从发送到收到首 token 的区间重叠，停顿结束与那条长请求首 token 的到达时间最多相差 **1.20 ms**。这个区间是长请求的客户端 TTFT，包含排队和响应路径，不能直接当作 GPU Prefill 区间。
+
+例如第三轮，时间从该轮 Benchmark 开始计。短请求 #3 在 310.92 ms 后停顿约 225.07 ms，它和长请求 #4 几乎同时交付 token。
+
+```text
+长请求 #4   280.26 发出 ─────────────────────── 536.34 首 token
+短请求 #3       310.92 第 4 个 token ───────── 535.98 第 5 个 token
+```
+
+再核对独立 Profiling 的 `execute_context_*_generation_*`。vLLM 用这类标签记录每步的 context / generation 请求数及 token 数。混跑采样中，包含 1536-token 长请求的 1792-token context 步带 0 条 Decode。采样还观察到 1 个 128-token context 和 2 条 Decode 同步执行的步，GPU 注解跨度约 9.88 ms。后续纯 3 条 Decode 的 GPU 注解跨度 P50 为 4.78 ms。该次采样未出现 50 ms 以上的客户端出 token 间隔。它证明短 Prefill 可以与正在生成的请求同批执行；正式轮的长停顿还需要对应的调度与 GPU 证据。 [vLLM GPU Worker 的步注解源码](https://github.com/vllm-project/vllm/blob/main/vllm/v1/worker/gpu_worker.py)
+
+## 下一轮对照
+
 建议先做固定到达时点实验。两组都先发相同的三条 128 / 64，等它们各收到 8 个输出 token。对照组继续生成，实验组在这个阶段注入一条固定的 1536 / 1。重复记录每条短请求跨注入时点的等待，单独采少量带 Scheduler 步注解的 trace。用无注入组衡量纯 Decode 的自然波动。
 
 ## 证据位置
 
-- 原始包 `stage1_20261115_155012_087834_utc.zip`，2,190,599 字节，SHA256 `7d9629026d9b92c56783335ca245c561b129d0d4b84296997ae12f3d65306a48`。
-- Colab 路径 `/content/vllm_serving_stage1_cda3vz2t/runs/`。项目分析器在 Colab 校验了 ZIP 和 52 个成员，复算全部请求的指标并解析三组 GPU trace，结果为 `PASS`。
+- [本地原始包](artifacts/serving_stage1_20261115/evidence.zip)，2,190,599 字节，SHA256 `7d9629026d9b92c56783335ca245c561b129d0d4b84296997ae12f3d65306a48`，与 Colab 下载前的值一致。
+- [本地审计](artifacts/serving_stage1_20261115/audit.json) 验证了 52 个成员，复算全部请求的指标并解析三组 GPU trace，结果为 `PASS`。`stream_gap_overlap` 字段保存客户端时间对齐，`gpu_step_annotation_spans` 字段保存 GPU 步注解摘要。
