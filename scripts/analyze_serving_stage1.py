@@ -1,0 +1,177 @@
+"""Read GPU/CPU activity from a Kineto trace and audit stage-1 serving archives."""
+
+import argparse
+from collections import Counter, defaultdict
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import statistics
+import re
+import sys
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
+from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
+from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_json(data):
+    if data.startswith(b'\x1f\x8b'):
+        data = gzip.decompress(data)
+    return json.loads(data)
+
+
+def analyze_trace(events):
+    complete = [e for e in events if e.get('ph') == 'X' and e.get('dur', 0) > 0]
+    gpu = sorted((e for e in complete if e.get('cat') in ('kernel', 'gpu_memcpy', 'gpu_memset')),
+                 key=lambda e: e['ts'])
+    kernels = [e for e in gpu if e['cat'] == 'kernel']
+    if not kernels:
+        return dict(status='no_gpu_kernel_events', categories=dict(Counter(e.get('cat', '') for e in complete)))
+    device_ids = {e.get('args', {}).get('device', e.get('pid')) for e in gpu}
+    require(len(device_ids) == 1, f'Analyze one GPU per trace, got {device_ids}')
+    # Union the intervals across streams, otherwise overlapped kernels are counted twice.
+    busy = []
+    for event in gpu:
+        start, end = event['ts'], event['ts'] + event['dur']
+        if busy and start <= busy[-1][1]:
+            busy[-1][1] = max(busy[-1][1], end)
+        else:
+            busy.append([start, end])
+    begin, end = busy[0][0], busy[-1][1]
+    busy_us = sum(right - left for left, right in busy)
+    gaps = [(right, next_left) for (_, right), (next_left, _) in zip(busy, busy[1:])]
+    runtime = [e for e in complete if e.get('cat') in ('cuda_runtime', 'cuda_driver')]
+    runtime = [e for e in runtime if e['ts'] < end and e['ts'] + e['dur'] > begin]
+    launches = [e for e in runtime if 'launch' in e['name'].lower()]
+    syncs = [e for e in runtime if 'synchronize' in e['name'].lower()]
+
+    def host_table(items):
+        grouped = defaultdict(list)
+        for e in items:
+            grouped[e['name']].append(e['dur'])
+        return {name: dict(count=len(durations), total_host_scope_us=round(sum(durations), 3),
+                           median_host_scope_us=round(statistics.median(durations), 3))
+                for name, durations in sorted(grouped.items())}
+
+    def overlaps(items, left, right):
+        return sorted({e['name'] for e in items if e['ts'] < right and e['ts'] + e['dur'] > left})
+
+    def busy_overlap(event):
+        left, right = event['ts'], event['ts'] + event['dur']
+        return sum(max(0, min(b, right) - max(a, left)) for a, b in busy)
+
+    kernel_times = Counter()
+    for e in kernels:
+        kernel_times[e['name']] += e['dur']
+    annotations = Counter(e['name'] for e in complete if e.get('cat') == 'user_annotation')
+    return dict(status='ok', span_us=round(end - begin, 3), gpu_event_union_us=round(busy_us, 3),
+                gap_us=round(sum(right - left for left, right in gaps), 3),
+                gpu_event_coverage_pct=round(100 * busy_us / (end - begin), 3),
+                kernel_count=len(kernels), memory_event_count=len(gpu) - len(kernels),
+                top_kernel_sum_us=[[name, round(us, 3)] for name, us in kernel_times.most_common(8)],
+                user_annotations=annotations.most_common(12),
+                host_launch_apis=host_table(launches), host_sync_apis=host_table(syncs),
+                longest_sync_scopes=[dict(api=e['name'], duration_us=round(e['dur'], 3),
+                                          gpu_active_overlap_us=round(busy_overlap(e), 3))
+                                     for e in sorted(syncs, key=lambda e: e['dur'], reverse=True)[:5]],
+                largest_gaps=[dict(offset_us=round(left - begin, 3), duration_us=round(right - left, 3),
+                                   overlapping_host_launch=overlaps(launches, left, right),
+                                   overlapping_host_sync=overlaps(syncs, left, right))
+                              for left, right in sorted(gaps, key=lambda g: g[1] - g[0], reverse=True)[:8]],
+                caveat='First to last recorded GPU event, not hardware SM utilization. CPU overlap is association only.')
+
+
+PHASE_METRICS = ('request_queue_time_seconds', 'request_prefill_time_seconds',
+                 'request_decode_time_seconds')
+
+
+def phase_means(before, after):
+    def aggregate(data, metric):
+        values = []
+        for suffix in ('sum', 'count'):
+            pattern = rf'^vllm:{metric}_{suffix}(?:\{{[^\n]*\}})?\s+([^\s]+)'
+            entries = re.findall(pattern, data, flags=re.M)
+            values.append(sum(map(float, entries)) if entries else None)
+        return values
+
+    result = {}
+    for metric in PHASE_METRICS:
+        a, b = aggregate(before, metric), aggregate(after, metric)
+        if None in a + b or b[1] <= a[1] or b[0] < a[0]:
+            result[metric] = None
+        else:
+            count = b[1] - a[1]
+            result[metric] = dict(observations=count, mean_ms=1000 * (b[0] - a[0]) / count)
+    return result
+
+
+def audit(archive):
+    with zipfile.ZipFile(archive) as z:
+        manifest = json.loads(z.read('manifest.json'))
+        names = z.namelist()
+        require(len(names) == len(set(names)) and set(names) == set(manifest) | {'manifest.json'}, 'Unexpected archive members')
+        for name, sha in manifest.items():
+            require(hashlib.sha256(z.read(name)).hexdigest() == sha, f'Hash mismatch: {name}')
+        report = json.loads(z.read('report.json'))
+        require(report['status'] == 'PASS', 'Capture did not finish successfully')
+        require(report['commit'] == COMMIT and report['baseline_source_sha256'] == BASE_SOURCE_SHA256,
+                'Source is not the recorded baseline')
+        repetitions, count = (1, 4) if report['smoke'] else (3, 16)
+        require(set(report['benchmark_cases']) == {f'bench-{i}-{case}' for i in range(repetitions) for case in WORKLOADS},
+                'Incomplete benchmark matrix')
+        data = {}
+        for tag in report['benchmark_cases']:
+            item = json.loads(z.read(tag + '.json'))
+            rows = item['requests']
+            _, repeat, expected_case = tag.split('-', 2)
+            require(item['case'] == expected_case and item['seed'] == 20261115 + int(repeat), tag)
+            require(len(rows) == count and item['concurrency_limit'] == WORKLOADS[item['case']][0], tag)
+            for row, expected in zip(rows, make_requests(item['case'], count, item['seed'])):
+                require(all(row[k] == v for k, v in expected.items()), f'{tag}: workload drift')
+                require(len(row['output_token_ids']) == row['output_length'] and row['finish_reason'] == 'length', tag)
+                require(sum(c['tokens'] for c in row['chunks']) == row['output_length'], tag)
+                require(row['usage']['prompt_tokens'] == len(row['prompt']) and
+                        row['usage']['completion_tokens'] == row['output_length'], tag)
+                times = [c['ms'] for c in row['chunks']]
+                require(times == sorted(times) and 0 < times[0] <= times[-1] <= row['e2e_ms'], tag)
+            recomputed = summary(rows, item['summary']['duration_ms'])
+            require(recomputed == item['summary'], f'{tag}: metrics differ')
+            shapes = summarize_shapes(rows, item['summary']['duration_ms'])
+            require(shapes == item['by_shape'], f'{tag}: shape metrics differ')
+            data[tag] = dict(client=recomputed, by_shape=shapes, server_phase=phase_means(
+                z.read(tag + '-before.prom').decode(), z.read(tag + '-after.prom').decode()))
+        expected_profiles = {'prefill_c1'} if report['smoke'] else {'prefill_c1', 'decode_c1', 'mixed_c4'}
+        require(set(report['profile_cases']) == expected_profiles, 'Incomplete diagnostic matrix')
+        profiles = {case: {name: analyze_trace(read_json(z.read(name))['traceEvents']) for name in files}
+                    for case, files in report['profile_cases'].items()}
+        for case, files in profiles.items():
+            require(any(trace['status'] == 'ok' for trace in files.values()), f'{case}: no GPU activity')
+        return dict(status='PASS', smoke=report['smoke'], files_verified=len(manifest),
+                    benchmark=data, diagnostic_traces=profiles)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--archive', type=Path)
+    group.add_argument('--trace', type=Path)
+    parser.add_argument('--member', help='Analyze one trace member in an older evidence ZIP.')
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if args.archive and args.member:
+        with zipfile.ZipFile(args.archive) as z:
+            result = analyze_trace(read_json(z.read(args.member))['traceEvents'])
+    elif args.trace:
+        result = analyze_trace(read_json(args.trace.read_bytes())['traceEvents'])
+    else:
+        result = audit(args.archive)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+    print(args.output)

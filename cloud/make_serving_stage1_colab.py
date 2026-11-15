@@ -1,0 +1,77 @@
+"""Build a single copy/paste Colab cell from the versioned experiment sources."""
+
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stream.py',
+         'benchmarks/run_serving_stage1.py')
+
+
+def build(smoke):
+    bundle = {}
+    for name in FILES:
+        data = (ROOT / name).read_bytes()
+        bundle[Path(name).name] = [base64.b64encode(data).decode(), hashlib.sha256(data).hexdigest()]
+    return f'''# VLLM_SERVING_STAGE1_20261115 | smoke={smoke}
+import base64, hashlib, html, json, shutil, subprocess, sys, tempfile
+from pathlib import Path
+from IPython.display import HTML, display
+
+gpu = subprocess.check_output(['nvidia-smi', '--query-gpu=name,compute_cap', '--format=csv,noheader'], text=True)
+print(gpu.strip(), flush=True)
+if len(gpu.strip().splitlines()) != 1 or 'T4' not in gpu or '7.5' not in gpu:
+    raise RuntimeError('Select a Tesla T4 runtime for this fixed-hardware baseline.')
+
+root = Path(tempfile.mkdtemp(prefix='vllm_serving_stage1_', dir='/content'))
+for name, (encoded, expected) in json.loads({json.dumps(bundle)!r}).items():
+    data = base64.b64decode(encoded)
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise RuntimeError(name + ' checksum mismatch')
+    (root / name).write_bytes(data)
+
+python = Path('/content/vllm_upstream_be09292/.venv/bin/python')
+if not python.is_file():
+    if shutil.which('uv') is None:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'uv'], check=True)
+    installer = root / 'install_upstream_wheel_colab.py'
+    exec(compile(installer.read_bytes(), str(installer), 'exec'), {{'__name__': '__main__'}})
+
+command = [str(python), '-u', str(root / 'run_serving_stage1.py'), '--output-root', str(root / 'runs')]
+if {smoke!r}:
+    command.append('--smoke')
+process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+try:
+    for line in process.stdout:
+        print(line, end='', flush=True)
+finally:
+    if process.poll() is None:
+        process.terminate()
+    code = process.wait()
+    for archive in (root / 'runs').glob('*.zip'):
+        data = archive.read_bytes()
+        print('Evidence ZIP', archive, len(data), hashlib.sha256(data).hexdigest(), flush=True)
+        if len(data) <= 8_000_000:
+            display(HTML('<a download="' + html.escape(archive.name) + '" href="data:application/zip;base64,' +
+                         base64.b64encode(data).decode() + '">下载本轮证据 ZIP</a>'))
+        else:
+            print('Use the Colab Files pane to download the ZIP at the path above.', flush=True)
+if code:
+    raise RuntimeError(f'Stage 1 run failed (exit {{code}}). Preserve its diagnostic archive.')
+'''
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    code = build(args.smoke)
+    compile(code, str(args.output), 'exec')
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(code, encoding='utf-8')
+    print(args.output)

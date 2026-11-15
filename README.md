@@ -6,6 +6,7 @@
 
 ## 先看什么
 
+- [系统性能分析第一阶段](docs/serving_stage1.md)：端到端流式基线、Prefill/Decode 时间线，以及原始 T4 trace 的复盘。
 - [项目导读与复现入口](docs/project_guide.md)：范围、实验口径、环境与完整运行入口。
 - [核心代码导读](docs/core_code_walkthrough.md)：分页 KV、GQA、Triton 映射、策略保护与计时方法。
 - [实际测试的补丁](patches/vllm_be09292f0_sm75_attention_warps2.patch)：只改变命中配置的启动参数。
