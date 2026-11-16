@@ -293,6 +293,7 @@ def audit_chunk_cap(z, report, files_verified):
     solo = {}
     solo_outputs = {}
     coalesced_events = {}
+    coalesced_trials = set()
     mismatched_outputs = {}
     send_skew = {}
     normalized_commands = []
@@ -340,8 +341,10 @@ def audit_chunk_cap(z, report, files_verified):
                 send_skew[arm] = dict(p50_ms=statistics.median(skew), max_ms=max(skew))
             timings[arm] = [trial_metrics(t) for t in trials]
             if policy:
-                coalesced_events[arm] = sum(chunk['tokens'] > 1 for trial in trials
-                                            for row in trial['requests'] for chunk in row['chunks'])
+                event_counts = [sum(c['tokens'] > 1 for row in trial['requests'] for c in row['chunks'])
+                                for trial in trials]
+                coalesced_events[arm] = sum(event_counts)
+                coalesced_trials.update(i for i, total in enumerate(event_counts) if total)
             require(timings[arm] == json.loads(z.read(f'{arm}/timing.json')), f'{arm}: timing differs')
             stored = json.loads(z.read(f'{arm}/alignment.json'))
             trace = next(p for p in stored['files'] if p.startswith(f'{arm}/trace/rank0.'))
@@ -370,6 +373,14 @@ def audit_chunk_cap(z, report, files_verified):
                    chunk_kernel_times=kernel_times, **recalculated)
     if long_count > 1:
         audited['long_request_send_skew'] = send_skew
+        paired_gap_deltas = [b['short_max_gap_ms'] -
+                             statistics.mean((a['short_max_gap_ms'], c['short_max_gap_ms']))
+                             for a, b, c in zip(timings['A1'], timings['B'], timings['A2'], strict=True)]
+        uncoalesced = [delta for i, delta in enumerate(paired_gap_deltas) if i not in coalesced_trials]
+        audited['short_gap_sse_sensitivity'] = dict(
+            paired_delta_ms=paired_gap_deltas, excluded_trial_indices=sorted(coalesced_trials),
+            uncoalesced_pair_count=len(uncoalesced),
+            uncoalesced_median_delta_ms=statistics.median(uncoalesced) if uncoalesced else None)
     if policy:
         audited['kv_policy'] = policy
         audited['coalesced_timing_events'] = coalesced_events
