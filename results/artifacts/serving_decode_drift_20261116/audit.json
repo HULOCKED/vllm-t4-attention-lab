@@ -1,0 +1,181 @@
+{
+  "status": "PASS",
+  "files_verified": 21,
+  "smoke": false,
+  "replays_per_case_and_logprob_setting": 12,
+  "observations": {
+    "solo-plain": {
+      "requests": 12,
+      "first_two_ids": {
+        "315 220": 12
+      },
+      "joint_candidate_samples": 0,
+      "median_logprob_220_minus_279": null,
+      "margin_range": null
+    },
+    "solo-scored": {
+      "requests": 12,
+      "first_two_ids": {
+        "315 220": 12
+      },
+      "joint_candidate_samples": 12,
+      "median_logprob_220_minus_279": 0.0078125,
+      "margin_range": [
+        0.0078125,
+        0.0078125
+      ]
+    },
+    "c3-plain": {
+      "requests": 12,
+      "first_two_ids": {
+        "315 220": 11,
+        "315 279": 1
+      },
+      "joint_candidate_samples": 0,
+      "median_logprob_220_minus_279": null,
+      "margin_range": null
+    },
+    "c3-scored": {
+      "requests": 12,
+      "first_two_ids": {
+        "315 220": 12
+      },
+      "joint_candidate_samples": 12,
+      "median_logprob_220_minus_279": 0.0,
+      "margin_range": [
+        0.0,
+        0.0
+      ]
+    },
+    "c3_peer_lead-plain": {
+      "requests": 12,
+      "first_two_ids": {
+        "315 220": 12
+      },
+      "joint_candidate_samples": 0,
+      "median_logprob_220_minus_279": null,
+      "margin_range": null
+    },
+    "c3_peer_lead-scored": {
+      "requests": 12,
+      "first_two_ids": {
+        "315 220": 12
+      },
+      "joint_candidate_samples": 12,
+      "median_logprob_220_minus_279": 0.0,
+      "margin_range": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "diagnostics": {
+    "solo": {
+      "files": [
+        "trace/94a74f728f7a_2865.async_llm.1794834300830999370.pt.trace.json.gz",
+        "trace/rank0.1794834301258123398.pt.trace.json.gz"
+      ],
+      "prefix": [
+        315,
+        220
+      ],
+      "clock_ok": true,
+      "token2_received_ms": 77.505367,
+      "steps": [
+        {
+          "name": "execute_context_1(128)_generation_0(0)",
+          "start_ms": 9.020295,
+          "end_ms": 56.084937
+        },
+        {
+          "name": "execute_context_0(0)_generation_1(1)",
+          "start_ms": 61.180981,
+          "end_ms": 67.08552300000001
+        },
+        {
+          "name": "execute_context_0(0)_generation_1(1)",
+          "start_ms": 68.668045,
+          "end_ms": 72.74594
+        },
+        {
+          "name": "execute_context_0(0)_generation_1(1)",
+          "start_ms": 74.32523,
+          "end_ms": 78.54853
+        }
+      ]
+    },
+    "c3": {
+      "files": [
+        "trace/94a74f728f7a_2865.async_llm.1794834306394331767.pt.trace.json.gz",
+        "trace/rank0.1794834306670108128.pt.trace.json.gz"
+      ],
+      "prefix": [
+        315,
+        220
+      ],
+      "clock_ok": true,
+      "token2_received_ms": 115.63251600000001,
+      "steps": [
+        {
+          "name": "execute_context_1(128)_generation_0(0)",
+          "start_ms": 8.291795,
+          "end_ms": 50.27937
+        },
+        {
+          "name": "execute_context_2(256)_generation_1(1)",
+          "start_ms": 54.881921,
+          "end_ms": 94.67578499999999
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 97.987517,
+          "end_ms": 107.0677
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 109.034502,
+          "end_ms": 115.792945
+        }
+      ]
+    },
+    "c3_peer_lead": {
+      "files": [
+        "trace/94a74f728f7a_2865.async_llm.1794834313574209165.pt.trace.json.gz",
+        "trace/rank0.1794834313820509072.pt.trace.json.gz"
+      ],
+      "prefix": [
+        315,
+        220
+      ],
+      "clock_ok": true,
+      "token2_received_ms": 178.71342,
+      "steps": [
+        {
+          "name": "execute_context_1(128)_generation_0(0)",
+          "start_ms": 11.35393,
+          "end_ms": 81.36378400000001
+        },
+        {
+          "name": "execute_context_2(256)_generation_1(1)",
+          "start_ms": 87.058789,
+          "end_ms": 146.741067
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 151.400704,
+          "end_ms": 162.309837
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 164.579224,
+          "end_ms": 173.25839200000001
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 175.48234,
+          "end_ms": 184.141539
+        }
+      ]
+    }
+  }
+}
