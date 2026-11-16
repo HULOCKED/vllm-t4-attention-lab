@@ -23,8 +23,20 @@ A2  [───────────── Prefill 1536 + Decode 3 · 218.21 m
 
 B 的三个 512-token 步都调度了三条短流的 Decode。最长停顿与最后一块在三条短流中各重叠约 107 ms。注解时长来自带 Profiler 的诊断轮，正式数字来自无 Profiler 的上表。
 
-三个块的新 query 数都为 512。后面的 chunk 会读到更长的历史 KV，理论上的 causal attention query-key 对数随前缀长度增长。实际观察到的步时长与这一解释相符。要拆清 Attention 和其他 kernel 各贡献多少，需用原始 trace 按三个步分别计算。后续可评估依据前缀长度估算单步工作量，以及是否只在 Decode 活跃时收紧该预算。评估需对照原版与静态 512，并覆盖纯 Prefill 和混跑场景。
+## 本地核算每一步的 kernel
+
+把 rank0 trace 的 kernel 时间区间裁到各 GPU 步，按 kernel 名求累计时长。下表的两列 kernel 时长是事件时长之和，GPU 步则是时间跨度。三步各观察到 24 次 `kernel_unified_attention`。
+
+| 同样 512 个新 token | 已处理的前缀 token | GPU 步跨度（ms） | Attention 累计（ms） | 其余 kernel 累计（ms） |
+|---|---:|---:|---:|---:|
+| 第 1 块 | 0 | 40.02 | 24.04 | 15.74 |
+| 第 2 块 | 512 | 80.34 | 64.62 | 15.48 |
+| 第 3 块 | 1024 | 109.79 | 95.02 | 14.56 |
+
+从第一块到第三块，GPU 步增加 69.77 ms，而 Attention 累计增加 70.98 ms，其余 kernel 累计略降。增长集中在 Attention。理想全因果 Attention 下，对单个 head，前缀长为 `p`、这步新增 `q` 个 token 时，要处理的有效 query-key 对数是 `q × p + q × (q + 1) / 2`，本轮三块分别为 131,328、393,472、655,616。它是工作量近似，实际耗时还取决于 kernel、分块和 GPU 执行特性。本轮 trace 没有显存带宽计数器，硬件瓶颈类型仍待细查。
+
+固定 wheel 的 Scheduler 在 `schedule()` 按 running 和 waiting 总数决定是否启用阈值，单请求可用整批预算。可选自适应逻辑按请求数计算公平份额作为阈值下限。进入 running 或 waiting 的 token 裁剪位置时，两处直接使用同一个阈值。这里值得测的方向是把**按新 token 数的预算**扩展到**按前缀估算的工作量预算**，先对照静态 512，并覆盖活跃 Decode 混跑、纯 Prefill 和多条长请求竞争。
 
 ## 证据
 
-Colab 上的封包通过成员哈希检查。原始 ZIP 待本地复核，路径 `/content/vllm_serving_stage1_gyelwfa5/runs/chunk_cap_20261116_071608_888682_utc.zip`，大小 2,890,446 字节，SHA256 `3f5f94a07d8bf94924083bb7f2d40d37259ee4e30acc61f39047da1ffc3504a2`。
+[原始 ZIP](artifacts/serving_chunk_cap_20261116/evidence.zip) 为 2,890,446 字节，SHA256 `3f5f94a07d8bf94924083bb7f2d40d37259ee4e30acc61f39047da1ffc3504a2`，与 Colab 一致。[本地审计](artifacts/serving_chunk_cap_20261116/audit.json) 验证了 58 个文件、24 个正式波次和三组 GPU trace，结果为 `PASS`。Kernel 分解在 `chunk_kernel_times` 字段，固定 wheel 的 Scheduler 源码包含在 ZIP 的 `upstream_scheduler.py`。

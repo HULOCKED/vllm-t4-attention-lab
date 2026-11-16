@@ -211,6 +211,36 @@ def audit_injection(z, report, files_verified):
     return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], observed=observed, **probe)
 
 
+def summarize_chunk_kernels(alignment, trial, trace):
+    if alignment['status'] != 'aligned':
+        return []
+    kernels = [e for e in trace['traceEvents'] if e.get('ph') == 'X' and e.get('cat') == 'kernel']
+    offset_us = (trial['epoch_origin_ns'] - trace['baseTimeNanoseconds']) / 1000
+    result = []
+    prefix = 0
+    for chunk in alignment['chunks']:
+        start_us = chunk['start_ms'] * 1000 + offset_us
+        end_us = chunk['end_ms'] * 1000 + offset_us
+        totals = Counter()
+        attention_launches = 0
+        for kernel in kernels:
+            overlap_us = min(end_us, kernel['ts'] + kernel['dur']) - max(start_us, kernel['ts'])
+            if overlap_us > 0:
+                totals[kernel['name']] += overlap_us / 1000
+                attention_launches += kernel['name'] == 'kernel_unified_attention'
+        attention_ms = totals['kernel_unified_attention']
+        query = chunk['context_tokens']
+        result.append(dict(prefill_tokens=query, prior_prefill_tokens=prefix,
+                           ideal_causal_pairs=query * prefix + query * (query + 1) // 2,
+                           gpu_step_span_ms=round((end_us - start_us) / 1000, 6),
+                           attention_kernel_sum_ms=round(attention_ms, 6),
+                           other_kernel_sum_ms=round(totals.total() - attention_ms, 6),
+                           attention_launches=attention_launches,
+                           top_kernels_ms=[(name, round(ms, 6)) for name, ms in totals.most_common(5)]))
+        prefix += query
+    return result
+
+
 def audit_chunk_cap(z, report, files_verified):
     chunk = report['chunk_cap']
     count = 1 if report['smoke'] else 8
@@ -218,6 +248,7 @@ def audit_chunk_cap(z, report, files_verified):
     require(b'long_prefill_token_threshold' in z.read('upstream_scheduler.py'), 'Missing Scheduler source')
     timings = {}
     diagnostics = {}
+    kernel_times = {}
     normalized_commands = []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -239,13 +270,17 @@ def audit_chunk_cap(z, report, files_verified):
             require(timings[arm] == json.loads(z.read(f'{arm}/timing.json')), f'{arm}: timing differs')
             stored = json.loads(z.read(f'{arm}/alignment.json'))
             trace = next(p for p in stored['files'] if p.startswith(f'{arm}/trace/rank0.'))
-            actual = chunk_alignment(json.loads(z.read(f'{arm}/profile.json')), io.BytesIO(z.read(trace)), cap)
+            trial = json.loads(z.read(f'{arm}/profile.json'))
+            trace_bytes = z.read(trace)
+            actual = chunk_alignment(trial, io.BytesIO(trace_bytes), cap)
             diagnostics[arm] = dict(files=stored['files'], **actual)
             require(diagnostics[arm] == stored, f'{arm}: trace alignment differs')
+            kernel_times[arm] = summarize_chunk_kernels(actual, trial, read_json(trace_bytes))
         require(all(cmd == normalized_commands[0] for cmd in normalized_commands), 'Server commands drifted')
         recalculated = dict(**compare_arms(root, timings), diagnostics=diagnostics)
     require(recalculated == chunk, 'Chunk comparison summary differs')
-    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **recalculated)
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'],
+                chunk_kernel_times=kernel_times, **recalculated)
 
 
 def audit(archive):

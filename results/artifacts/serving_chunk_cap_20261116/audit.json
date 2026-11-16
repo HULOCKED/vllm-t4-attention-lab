@@ -1,0 +1,309 @@
+{
+  "status": "PASS",
+  "files_verified": 58,
+  "smoke": false,
+  "chunk_kernel_times": {
+    "A1": [
+      {
+        "prefill_tokens": 1536,
+        "prior_prefill_tokens": 0,
+        "ideal_causal_pairs": 1180416,
+        "gpu_step_span_ms": 212.701238,
+        "attention_kernel_sum_ms": 174.856728,
+        "other_kernel_sum_ms": 37.554021,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            174.856728
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            27.270832
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            4.205646
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            2.633579
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            1.273319
+          ]
+        ]
+      }
+    ],
+    "B": [
+      {
+        "prefill_tokens": 512,
+        "prior_prefill_tokens": 0,
+        "ideal_causal_pairs": 131328,
+        "gpu_step_span_ms": 40.021362,
+        "attention_kernel_sum_ms": 24.036571,
+        "other_kernel_sum_ms": 15.737627,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            24.036571
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            11.9993
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            1.398183
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            1.300487
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            0.285753
+          ]
+        ]
+      },
+      {
+        "prefill_tokens": 512,
+        "prior_prefill_tokens": 512,
+        "ideal_causal_pairs": 393472,
+        "gpu_step_span_ms": 80.342044,
+        "attention_kernel_sum_ms": 64.617564,
+        "other_kernel_sum_ms": 15.47616,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            64.617564
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            11.794792
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            1.373255
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            1.302504
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            0.283387
+          ]
+        ]
+      },
+      {
+        "prefill_tokens": 512,
+        "prior_prefill_tokens": 1024,
+        "ideal_causal_pairs": 655616,
+        "gpu_step_span_ms": 109.793234,
+        "attention_kernel_sum_ms": 95.017894,
+        "other_kernel_sum_ms": 14.555727,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            95.017894
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            11.066807
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            1.30567
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            1.244359
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            0.27427
+          ]
+        ]
+      }
+    ],
+    "A2": [
+      {
+        "prefill_tokens": 1536,
+        "prior_prefill_tokens": 0,
+        "ideal_causal_pairs": 1180416,
+        "gpu_step_span_ms": 218.211011,
+        "attention_kernel_sum_ms": 179.912647,
+        "other_kernel_sum_ms": 37.992123,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            179.912647
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            27.64368
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            4.196432
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            2.695565
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            1.272936
+          ]
+        ]
+      }
+    ]
+  },
+  "trials_per_arm": 8,
+  "medians": {
+    "A1": {
+      "short_max_gap_ms": 197.88262899999995,
+      "short_tpot_ms": 8.86887176984127,
+      "long_ttft_ms": 227.5031805,
+      "wave_output_tokens_per_s": 312.97915581443215
+    },
+    "B": {
+      "short_max_gap_ms": 115.67295999999999,
+      "short_tpot_ms": 9.032496238095238,
+      "long_ttft_ms": 254.2318635,
+      "wave_output_tokens_per_s": 301.9849449594532
+    },
+    "A2": {
+      "short_max_gap_ms": 202.52916399999998,
+      "short_tpot_ms": 9.006747119047619,
+      "long_ttft_ms": 241.15459950000002,
+      "wave_output_tokens_per_s": 300.2255246342294
+    }
+  },
+  "matched_delta_b_minus_a": {
+    "short_max_gap_ms": -83.11549875,
+    "short_tpot_ms": 0.10800229761904845,
+    "long_ttft_ms": 17.98084525,
+    "wave_output_tokens_per_s": -6.150732848208634
+  },
+  "exact_token_matches_vs_a1": {
+    "B": {
+      "short": 24,
+      "long": 8
+    },
+    "A2": {
+      "short": 24,
+      "long": 8
+    }
+  },
+  "diagnostics": {
+    "A1": {
+      "files": [
+        "A1/trace/087d9ca67d5a_15494.async_llm.1794813436359142250.pt.trace.json.gz",
+        "A1/trace/rank0.1794813436570642432.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injection_window_ms": [
+        132.705572,
+        366.491526
+      ],
+      "chunks": [
+        {
+          "name": "execute_context_1(1536)_generation_3(3)",
+          "start_ms": 147.44502,
+          "end_ms": 360.146258,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            178.96886899999998,
+            178.821481,
+            179.118284
+          ]
+        }
+      ]
+    },
+    "B": {
+      "files": [
+        "B/trace/087d9ca67d5a_15952.async_llm.1794813525729211652.pt.trace.json.gz",
+        "B/trace/rank0.1794813525935718576.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injection_window_ms": [
+        146.83849,
+        396.258148
+      ],
+      "chunks": [
+        {
+          "name": "execute_context_1(512)_generation_3(3)",
+          "start_ms": 156.013362,
+          "end_ms": 196.034724,
+          "context_tokens": 512,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "execute_context_1(512)_generation_3(3)",
+          "start_ms": 197.221388,
+          "end_ms": 277.563432,
+          "context_tokens": 512,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "execute_context_1(512)_generation_3(3)",
+          "start_ms": 278.742416,
+          "end_ms": 388.53565,
+          "context_tokens": 512,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            107.35081399999996,
+            107.506371,
+            107.05364199999997
+          ]
+        }
+      ]
+    },
+    "A2": {
+      "files": [
+        "A2/trace/087d9ca67d5a_16521.async_llm.1794813591714854095.pt.trace.json.gz",
+        "A2/trace/rank0.1794813591931301231.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injection_window_ms": [
+        147.406088,
+        382.895008
+      ],
+      "chunks": [
+        {
+          "name": "execute_context_1(1536)_generation_3(3)",
+          "start_ms": 156.083018,
+          "end_ms": 374.294029,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            184.34615200000005,
+            184.24508200000002,
+            184.18177300000002
+          ]
+        }
+      ]
+    }
+  }
+}
