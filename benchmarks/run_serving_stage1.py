@@ -14,6 +14,7 @@ import signal
 import socket
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 import traceback
 import zipfile
@@ -21,6 +22,7 @@ import zipfile
 from bench_serving_stream import MODEL, REVISION, WORKLOADS, run
 from bench_serving_injection import align_trace, paired_trials, run_trial
 from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
+from kv_prefill_policy import PINNED_SCHEDULER_SHA256, prepare_overlay
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
 BASE_SOURCE_SHA256 = 'c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da'
@@ -154,19 +156,25 @@ def serving_command(directory, port, cap=None):
 
 
 @contextmanager
-def serving(directory, port, command):
+def serving(directory, port, command, python_overlay=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', port))
     (directory / 'trace').mkdir()
     server_log = directory / 'server.log'
     with server_log.open('w', encoding='utf-8') as log:
+        env = {**os.environ, 'VLLM_LOGGING_LEVEL': 'INFO'}
+        if python_overlay:
+            env['PYTHONPATH'] = os.pathsep.join(filter(None, (str(python_overlay), env.get('PYTHONPATH'))))
         process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
                                    stdin=subprocess.DEVNULL, start_new_session=True,
-                                   env={**os.environ, 'VLLM_LOGGING_LEVEL': 'INFO'})
+                                   env=env)
         try:
             wait_ready(process, port)
-            if 'Using AttentionBackendEnum.TRITON_ATTN backend.' not in server_log.read_text(encoding='utf-8', errors='replace'):
+            log_text = server_log.read_text(encoding='utf-8', errors='replace')
+            if 'Using AttentionBackendEnum.TRITON_ATTN backend.' not in log_text:
                 raise RuntimeError('Server log did not confirm TRITON_ATTN')
+            if python_overlay and f'KV_PREFILL_POLICY_MODULE {python_overlay}' not in log_text:
+                raise RuntimeError('Engine did not load the isolated Scheduler')
             print('STAGE1_SERVER_READY', flush=True)
             yield
         except BaseException:
@@ -176,19 +184,28 @@ def serving(directory, port, command):
             stop_server(process)
 
 
-def run_chunk_comparison(directory, first_port, count):
+def run_chunk_comparison(directory, first_port, count, overlay=None):
     timings = {}
     diagnostics = {}
+    pure_prefill = {}
     for index, (arm, cap) in enumerate(ARMS):
+        if overlay:
+            cap = 512
+        candidate = overlay if arm == 'B' else None
         trial_dir = directory / arm
         trial_dir.mkdir()
         port = first_port + index
         command = serving_command(trial_dir, port, cap)
         save_json(trial_dir / 'command.json', command)
         print('CHUNK_ARM_START', arm, cap, flush=True)
-        with serving(trial_dir, port, command):
+        with serving(trial_dir, port, command, candidate):
             timings[arm] = observe_arm(port, count, trial_dir, save_json)
             save_json(trial_dir / 'timing.json', timings[arm])
+            if overlay:
+                run('prefill_c1', 2, 20261121, port, 'warm-lone-prefill')
+                solo = run('prefill_c1', 8, 20261122, port, 'lone-prefill')
+                save_json(trial_dir / 'pure-prefill.json', solo)
+                pure_prefill[arm] = solo['summary']
 
             def execute():
                 save_json(trial_dir / 'profile.json', run_trial(port, 20261120, 'profile-chunk', True))
@@ -196,11 +213,13 @@ def run_chunk_comparison(directory, first_port, count):
             traces = capture(port, trial_dir / 'trace', execute)
             trial = json.loads((trial_dir / 'profile.json').read_text(encoding='utf-8'))
             rank0 = next(p for p in traces if p.name.startswith('rank0.'))
-            alignment = chunk_alignment(trial, rank0, cap)
+            alignment = chunk_alignment(trial, rank0, 0 if candidate else cap)
             diagnostics[arm] = dict(files=[p.relative_to(directory).as_posix() for p in traces], **alignment)
             save_json(trial_dir / 'alignment.json', diagnostics[arm])
             print('CHUNK_TRACE', arm, json.dumps(diagnostics[arm]), flush=True)
     result = compare_arms(directory, timings)
+    if overlay:
+        result['pure_prefill'] = pure_prefill
     print('CHUNK_RESULT', json.dumps(result), flush=True)
     return dict(**result, diagnostics=diagnostics)
 
@@ -213,13 +232,21 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--inject-probe', action='store_true', help='Probe a long request arriving during live Decode.')
     mode.add_argument('--compare-chunk-cap', action='store_true', help='Run the 0 / 512 / 0 cap comparison.')
+    mode.add_argument('--compare-kv-prefill', action='store_true', help='Compare static 512 with prefix-aware policy.')
     args = parser.parse_args()
-    prefix = 'chunk_cap' if args.compare_chunk_cap else 'injection' if args.inject_probe else 'stage1'
+    prefix = 'stage1'
+    if args.compare_kv_prefill:
+        prefix = 'kv_prefill'
+    elif args.compare_chunk_cap:
+        prefix = 'chunk_cap'
+    elif args.inject_probe:
+        prefix = 'injection'
     directory = args.output_root.resolve() / datetime.now(timezone.utc).strftime(f'{prefix}_%Y%m%d_%H%M%S_%f_utc')
     directory.mkdir(parents=True)
     for source_file in (Path(__file__), Path(__file__).with_name('bench_serving_stream.py'),
                         Path(__file__).with_name('bench_serving_injection.py'),
-                        Path(__file__).with_name('bench_serving_chunk_cap.py')):
+                        Path(__file__).with_name('bench_serving_chunk_cap.py'),
+                        Path(__file__).with_name('kv_prefill_policy.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
     report = dict(status='RUNNING', model=MODEL, revision=REVISION, commit=COMMIT,
                   smoke=args.smoke, benchmark_cases=[], profile_cases={})
@@ -248,13 +275,23 @@ def main():
             raise RuntimeError('Baseline requires the upstream, unmodified Attention source')
         save_json(directory / 'dependencies.json', sorted((d.metadata['Name'], d.version)
                   for d in distributions() if d.metadata['Name']))
-        if args.compare_chunk_cap:
+        if args.compare_chunk_cap or args.compare_kv_prefill:
             scheduler = Path(installed.locate_file('vllm/v1/core/sched/scheduler.py'))
             scheduler_source = scheduler.read_text(encoding='utf-8')
             if 'long_prefill_token_threshold' not in scheduler_source:
                 raise RuntimeError('Pinned wheel Scheduler does not expose the planned cap')
             (directory / 'upstream_scheduler.py').write_bytes(scheduler.read_bytes())
-            report['chunk_cap'] = run_chunk_comparison(directory, args.port, 1 if args.smoke else 8)
+            count = 1 if args.smoke else 8
+            if args.compare_kv_prefill:
+                with TemporaryDirectory(prefix='kv_prefill_') as temporary:
+                    overlay, patch, sha = prepare_overlay(scheduler, Path(temporary))
+                    (directory / 'kv_prefill.patch').write_text(patch, encoding='utf-8')
+                    report['kv_policy'] = dict(base_sha256=PINNED_SCHEDULER_SHA256, patched_sha256=sha)
+                    report['chunk_cap'] = run_chunk_comparison(directory, args.port, count, overlay)
+                if digest(scheduler.read_bytes()) != PINNED_SCHEDULER_SHA256:
+                    raise RuntimeError('Installed Scheduler changed during comparison')
+            else:
+                report['chunk_cap'] = run_chunk_comparison(directory, args.port, count)
             report['status'] = 'PASS'
             return
         trace_root = directory / 'trace'

@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
+from kv_prefill_policy import PINNED_SCHEDULER_SHA256, patch_scheduler
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
 
@@ -245,14 +246,36 @@ def audit_chunk_cap(z, report, files_verified):
     chunk = report['chunk_cap']
     count = 1 if report['smoke'] else 8
     require(count == chunk['trials_per_arm'], 'Incorrect trial count')
-    require(b'long_prefill_token_threshold' in z.read('upstream_scheduler.py'), 'Missing Scheduler source')
+    upstream_scheduler = z.read('upstream_scheduler.py')
+    require(b'long_prefill_token_threshold' in upstream_scheduler, 'Missing Scheduler source')
+    policy = report.get('kv_policy')
+    if policy:
+        require(policy['base_sha256'] == PINNED_SCHEDULER_SHA256, 'Unexpected base Scheduler SHA')
+        require(hashlib.sha256(patch_scheduler(upstream_scheduler).encode()).hexdigest() ==
+                policy['patched_sha256'], 'Candidate Scheduler SHA differs')
     timings = {}
     diagnostics = {}
     kernel_times = {}
+    solo = {}
+    solo_outputs = {}
     normalized_commands = []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
         for arm, cap in ARMS:
+            candidate = bool(policy) and arm == 'B'
+            if policy:
+                cap = 512
+                log = z.read(f'{arm}/server.log')
+                require((b'KV_PREFILL_POLICY_MODULE ' in log) == candidate,
+                        f'{arm}: unexpected Scheduler provenance')
+                pure = json.loads(z.read(f'{arm}/pure-prefill.json'))
+                expected = make_requests('prefill_c1', 8, 20261122)
+                require(len(pure['requests']) == len(expected) and
+                        all(r['prompt'] == e['prompt'] and len(r['output_token_ids']) == 1
+                            for r, e in zip(pure['requests'], expected, strict=True)), f'{arm}: solo workload drift')
+                solo_outputs[arm] = [row['output_token_ids'] for row in pure['requests']]
+                solo[arm] = summary(pure['requests'], pure['summary']['duration_ms'])
+                require(solo[arm] == pure['summary'], f'{arm}: solo timing differs')
             command = json.loads(z.read(f'{arm}/command.json'))
             require(command[command.index('--long-prefill-token-threshold') + 1] == str(cap),
                     f'{arm}: wrong cap')
@@ -272,15 +295,24 @@ def audit_chunk_cap(z, report, files_verified):
             trace = next(p for p in stored['files'] if p.startswith(f'{arm}/trace/rank0.'))
             trial = json.loads(z.read(f'{arm}/profile.json'))
             trace_bytes = z.read(trace)
-            actual = chunk_alignment(trial, io.BytesIO(trace_bytes), cap)
+            actual = chunk_alignment(trial, io.BytesIO(trace_bytes), 0 if candidate else cap)
             diagnostics[arm] = dict(files=stored['files'], **actual)
             require(diagnostics[arm] == stored, f'{arm}: trace alignment differs')
             kernel_times[arm] = summarize_chunk_kernels(actual, trial, read_json(trace_bytes))
         require(all(cmd == normalized_commands[0] for cmd in normalized_commands), 'Server commands drifted')
         recalculated = dict(**compare_arms(root, timings), diagnostics=diagnostics)
+        if policy:
+            recalculated['pure_prefill'] = solo
     require(recalculated == chunk, 'Chunk comparison summary differs')
-    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'],
-                chunk_kernel_times=kernel_times, **recalculated)
+    audited = dict(status='PASS', files_verified=files_verified, smoke=report['smoke'],
+                   chunk_kernel_times=kernel_times, **recalculated)
+    if policy:
+        audited['kv_policy'] = policy
+        audited['solo_output_matches_vs_a1'] = {
+            arm: sum(a == b for a, b in zip(solo_outputs['A1'], outputs, strict=True))
+            for arm, outputs in solo_outputs.items() if arm != 'A1'
+        }
+    return audited
 
 
 def audit(archive):

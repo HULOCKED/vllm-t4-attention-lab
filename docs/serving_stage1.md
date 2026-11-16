@@ -105,3 +105,23 @@ python benchmarks/run_serving_stage1.py --inject-probe --port 8016 --output-root
 python cloud/make_serving_stage1_colab.py --compare-chunk-cap --output dist/serving_chunk_cap_colab.py
 python benchmarks/run_serving_stage1.py --compare-chunk-cap --port 8017 --output-root dist/chunk_cap
 ```
+
+## 按 KV 前缀工作量分块
+
+沿用静态 512 的三组参数，A1 和 A2 用固定 wheel 的原版 Scheduler，B 通过进程私有的 Python overlay 加载小补丁。runner 校验归档中已核对的 Scheduler SHA，只在 running 与 waiting 两处替换局部 Prefill 裁剪逻辑；后续 token、KV 和模型长度的约束仍由原调度路径执行。B 服务日志记录加载路径，证据包保留补丁和源码哈希。
+
+补丁用于本项目的 T4 与短上下文轨迹。仅当启用 Chunked Prefill、静态阈值为 512 且已有请求进入生成时，尚未产生输出的 Prefill 请求才使用新预算。用 `q × p + q × (q + 1) / 2` 估计一个 Prefill 请求的有效 causal query-key 对数，其中 `p` 是已有 KV 的 token 数，`q` 是本步新增的 token 数。它估计每个请求的工作量；多个 Prefill 同时入批时，工作量可叠加。
+
+以静态 512 在前缀为 512 时的 393,472 对作为参考，把等价的无前缀新 token 数向上对齐到 16-token 页，得到 896 和 401,856 对的预算。查询长度向下对齐到 16-token 页。在只有一条 1536-token 注入请求的情况下，局部预算的预测如下，实际调度仍需读 GPU trace。
+
+```text
+静态 512     [512, p=0]   [512, p=512]   [512, p=1024]
+前缀感知     [896, p=0]   [368, p=896]   [272, p=1264]
+```
+
+对比同一注入负载的短流最大间隔、短流 TPOT、长请求 TTFT、整波吞吐和逐 token 一致性。另用单请求纯 Prefill 监测 TTFT 和输出。至少等结果通过输出及 trace 验证后再评估是否扩大到多个长 Prefill 竞争。
+
+```bash
+python cloud/make_serving_stage1_colab.py --compare-kv-prefill --output dist/serving_kv_prefill_colab.py
+python benchmarks/run_serving_stage1.py --compare-kv-prefill --port 8021 --output-root dist/kv_prefill
+```
