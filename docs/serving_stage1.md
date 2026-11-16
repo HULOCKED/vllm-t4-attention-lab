@@ -143,6 +143,8 @@ python benchmarks/run_serving_stage1.py --diagnose-decode-drift --port 8025 --ou
 
 ## 两条长 Prefill 同时竞争
 
+结果见 [双 Prefill T4 对照](../results/t4_kv_multi_prefill_20261116.md)。
+
 沿用前缀感知 A/B/A，唯一的负载变化是在三条短流过门槛后，由两条客户端线程经同一 Barrier 放行，各发送一条不同的 1536/1 请求。每阶段预热并计时八个混合波次。保留两条请求的发送时差与各自 TTFT，统计每波两条长流中更慢的一条。短流仍比较锚点后 16 个输出 token 的最长间隔和整条流 TPOT。每波输出 194 token，整波吞吐按全部流完成计算。
 
 GPU trace 以最早发送和最迟收到长流首 token 的范围对齐。通过 `context_2(...)` 辨认同一步中出现两条 Prefill，通过 `generation_3(3)` 确认三个 Decode 也同批。记录聚合的 Prefill token 和步时长。这个标签只包含批次合计，未提供每条长流各自的前缀和分块长度。
