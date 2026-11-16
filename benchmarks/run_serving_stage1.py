@@ -173,10 +173,12 @@ def serving(directory, port, command, python_overlay=None):
             log_text = server_log.read_text(encoding='utf-8', errors='replace')
             if 'Using AttentionBackendEnum.TRITON_ATTN backend.' not in log_text:
                 raise RuntimeError('Server log did not confirm TRITON_ATTN')
-            if python_overlay and f'KV_PREFILL_POLICY_MODULE {python_overlay}' not in log_text:
-                raise RuntimeError('Engine did not load the isolated Scheduler')
             print('STAGE1_SERVER_READY', flush=True)
             yield
+            if python_overlay:
+                log_text = server_log.read_text(encoding='utf-8', errors='replace')
+                if f'KV_PREFILL_POLICY_MODULE {python_overlay}' not in log_text:
+                    raise RuntimeError('Engine did not execute the isolated Scheduler policy')
         except BaseException:
             print('\n'.join(server_log.read_text(encoding='utf-8', errors='replace').splitlines()[-22:]), flush=True)
             raise

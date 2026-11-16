@@ -9,9 +9,6 @@ PINNED_SCHEDULER_SHA256 = '3b6dc718a7524a03e7a09e31b80bbc3ef945b8e79bebaf8305449
 SCHEDULER_PATH = Path('v1/core/sched/scheduler.py')
 
 POLICY = '''
-logger.info("KV_PREFILL_POLICY_MODULE %s", __file__)
-
-
 def _kv_aware_prefill_cap(prefix):
     # Start from the static reference's middle-chunk cost. Round its equivalent
     # uncached chunk up to a whole page, then recover the corresponding budget.
@@ -43,6 +40,9 @@ def patch_scheduler(original):
             and long_prefill_token_threshold > 0
             and any(r.num_output_tokens > 0 and not r.is_prefill_chunk for r in self.running)
         )
+        if kv_prefill_with_decode and not getattr(self, "_kv_prefill_marker_logged", False):
+            print(f"KV_PREFILL_POLICY_MODULE {__file__}", flush=True)
+            self._kv_prefill_marker_logged = True
 
 '''
     source = replace_once(source, gate, guard + gate)
