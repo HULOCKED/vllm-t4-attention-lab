@@ -17,7 +17,7 @@ def trial_metrics(trial):
     output_tokens = sum(len(row['output_token_ids']) for row in rows)
     return dict(short_max_gap_ms=statistics.median(w['max_gap_ms'] for w in trial['windows']),
                 short_tpot_ms=statistics.median((r['chunks'][-1]['ms'] - r['chunks'][0]['ms']) /
-                                                (len(r['chunks']) - 1) for r in shorts),
+                                                (len(r['output_token_ids']) - 1) for r in shorts),
                 long_ttft_ms=long['chunks'][0]['ms'],
                 wave_output_tokens_per_s=1000 * output_tokens / finish)
 
@@ -37,12 +37,12 @@ def chunk_alignment(trial, trace, cap):
                 chunks=chunks)
 
 
-def observe_arm(port, trials, directory, save_json):
+def observe_arm(port, trials, directory, save_json, allow_coalesced=False):
     for index in range(2):
-        run_trial(port, TRIAL_SEED - 2 + index, f'warm-chunk-{index}', True)
+        run_trial(port, TRIAL_SEED - 2 + index, f'warm-chunk-{index}', True, allow_coalesced)
     timings = []
     for index in range(trials):
-        row = run_trial(port, TRIAL_SEED + index, f'chunk-{index}', True)
+        row = run_trial(port, TRIAL_SEED + index, f'chunk-{index}', True, allow_coalesced)
         save_json(directory / f'trial-{index}.json', row)
         timings.append(trial_metrics(row))
     return timings

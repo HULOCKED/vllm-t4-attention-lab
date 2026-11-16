@@ -258,6 +258,7 @@ def audit_chunk_cap(z, report, files_verified):
     kernel_times = {}
     solo = {}
     solo_outputs = {}
+    coalesced_events = {}
     normalized_commands = []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -290,6 +291,9 @@ def audit_chunk_cap(z, report, files_verified):
             require([t['seed'] for t in trials] == list(range(TRIAL_SEED, TRIAL_SEED + count)),
                     f'{arm}: seed drift')
             timings[arm] = [trial_metrics(t) for t in trials]
+            if policy:
+                coalesced_events[arm] = sum(chunk['tokens'] > 1 for trial in trials
+                                            for row in trial['requests'] for chunk in row['chunks'])
             require(timings[arm] == json.loads(z.read(f'{arm}/timing.json')), f'{arm}: timing differs')
             stored = json.loads(z.read(f'{arm}/alignment.json'))
             trace = next(p for p in stored['files'] if p.startswith(f'{arm}/trace/rank0.'))
@@ -308,6 +312,7 @@ def audit_chunk_cap(z, report, files_verified):
                    chunk_kernel_times=kernel_times, **recalculated)
     if policy:
         audited['kv_policy'] = policy
+        audited['coalesced_timing_events'] = coalesced_events
         audited['solo_output_matches_vs_a1'] = {
             arm: sum(a == b for a, b in zip(solo_outputs['A1'], outputs, strict=True))
             for arm, outputs in solo_outputs.items() if arm != 'A1'

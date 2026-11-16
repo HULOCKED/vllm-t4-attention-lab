@@ -1,9 +1,10 @@
 """Matched Decode trials with and without a long prompt injected mid-stream."""
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
+from itertools import accumulate
 import random
 import re
 import statistics
@@ -25,7 +26,7 @@ def clock_sample():
     return (before + after) // 2, epoch, after - before
 
 
-def run_trial(port, seed, tag, inject):
+def run_trial(port, seed, tag, inject, allow_coalesced=False):
     shorts = make_requests('decode_c4', 3, seed)
     long = dict(make_requests('prefill_c1', 1, seed ^ 0x271A)[0], index=3)
     origin, epoch, uncertainty = clock_sample()
@@ -65,15 +66,18 @@ def run_trial(port, seed, tag, inject):
 
     windows = []
     for row in rows:
-        if any(chunk['tokens'] != 1 for chunk in row['chunks']):
+        counts = list(accumulate(chunk['tokens'] for chunk in row['chunks']))
+        if not allow_coalesced and len(counts) != counts[-1]:
             raise RuntimeError(f'{tag}: cannot locate individual tokens in a coalesced SSE event')
         times = [row['started_ms'] + chunk['ms'] for chunk in row['chunks']]
         left = bisect_right(times, anchor)
-        if left < GATE_TOKENS or len(times) - left < WINDOW_TOKENS:
-            raise RuntimeError(f'{tag}: anchor at token {left} leaves invalid comparison window')
-        least = left - 1
-        largest = max(range(least, least + WINDOW_TOKENS), key=lambda i: times[i+1] - times[i])
-        windows.append(dict(index=row['index'], tokens_at_anchor=left,
+        tokens_at_anchor = counts[left - 1] if left else 0
+        target = tokens_at_anchor + WINDOW_TOKENS
+        if tokens_at_anchor < GATE_TOKENS or counts[-1] < target:
+            raise RuntimeError(f'{tag}: anchor at token {tokens_at_anchor} leaves invalid comparison window')
+        right = bisect_left(counts, target)
+        largest = max(range(left - 1, right), key=lambda i: times[i+1] - times[i])
+        windows.append(dict(index=row['index'], tokens_at_anchor=tokens_at_anchor,
                             max_gap_ms=times[largest+1] - times[largest],
                             gap_start_ms=times[largest], gap_end_ms=times[largest+1]))
     end, end_epoch, end_uncertainty = clock_sample()

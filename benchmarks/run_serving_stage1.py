@@ -199,7 +199,7 @@ def run_chunk_comparison(directory, first_port, count, overlay=None):
         save_json(trial_dir / 'command.json', command)
         print('CHUNK_ARM_START', arm, cap, flush=True)
         with serving(trial_dir, port, command, candidate):
-            timings[arm] = observe_arm(port, count, trial_dir, save_json)
+            timings[arm] = observe_arm(port, count, trial_dir, save_json, allow_coalesced=bool(overlay))
             save_json(trial_dir / 'timing.json', timings[arm])
             if overlay:
                 run('prefill_c1', 2, 20261121, port, 'warm-lone-prefill')
@@ -208,7 +208,8 @@ def run_chunk_comparison(directory, first_port, count, overlay=None):
                 pure_prefill[arm] = solo['summary']
 
             def execute():
-                save_json(trial_dir / 'profile.json', run_trial(port, 20261120, 'profile-chunk', True))
+                save_json(trial_dir / 'profile.json',
+                          run_trial(port, 20261120, 'profile-chunk', True, allow_coalesced=bool(overlay)))
 
             traces = capture(port, trial_dir / 'trace', execute)
             trial = json.loads((trial_dir / 'profile.json').read_text(encoding='utf-8'))

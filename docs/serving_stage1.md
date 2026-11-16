@@ -119,7 +119,7 @@ python benchmarks/run_serving_stage1.py --compare-chunk-cap --port 8017 --output
 前缀感知     [896, p=0]   [368, p=896]   [272, p=1264]
 ```
 
-对比同一注入负载的短流最大间隔、短流 TPOT、长请求 TTFT、整波吞吐和逐 token 一致性。另用单请求纯 Prefill 监测 TTFT 和输出。至少等结果通过输出及 trace 验证后再评估是否扩大到多个长 Prefill 竞争。
+对比同一注入负载的短流最大间隔、短流 TPOT、长请求 TTFT、整波吞吐和逐 token 一致性。另用单请求纯 Prefill 监测 TTFT 和输出。这个对照允许 SSE 消息合并发送多个 token，保留原消息边界。观测窗覆盖锚点之后至少 16 个返回 token，并在包含第 16 个 token 的消息处结束。最大间隔使用相邻有 token 的消息时点，TPOT 的分母用实际生成 token 数。至少等结果通过输出及 trace 验证后再评估是否扩大到多个长 Prefill 竞争。
 
 ```bash
 python cloud/make_serving_stage1_colab.py --compare-kv-prefill --output dist/serving_kv_prefill_colab.py
