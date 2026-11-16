@@ -108,6 +108,8 @@ python benchmarks/run_serving_stage1.py --compare-chunk-cap --port 8017 --output
 
 ## 按 KV 前缀工作量分块
 
+首次 T4 原型的结果见 [前缀感知 Scheduler 报告](../results/t4_kv_prefill_policy_20261116.md)。
+
 沿用静态 512 的三组参数，A1 和 A2 用固定 wheel 的原版 Scheduler，B 通过进程私有的 Python overlay 加载小补丁。runner 校验归档中已核对的 Scheduler SHA，只在 running 与 waiting 两处替换局部 Prefill 裁剪逻辑；后续 token、KV 和模型长度的约束仍由原调度路径执行。B 服务日志记录加载路径，证据包保留补丁和源码哈希。
 
 补丁用于本项目的 T4 与短上下文轨迹。仅当启用 Chunked Prefill、静态阈值为 512 且已有请求进入生成时，尚未产生输出的 Prefill 请求才使用新预算。用 `q × p + q × (q + 1) / 2` 估计一个 Prefill 请求的有效 causal query-key 对数，其中 `p` 是已有 KV 的 token 数，`q` 是本步新增的 token 数。它估计每个请求的工作量；多个 Prefill 同时入批时，工作量可叠加。
