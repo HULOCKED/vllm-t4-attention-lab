@@ -153,3 +153,16 @@ GPU trace 以最早发送和最迟收到长流首 token 的范围对齐。通过
 python cloud/make_serving_stage1_colab.py --compare-kv-prefill --prefill-concurrency 2 --output dist/serving_multi_prefill_colab.py
 python benchmarks/run_serving_stage1.py --compare-kv-prefill --prefill-concurrency 2 --port 8026 --output-root dist/multi_prefill
 ```
+
+## 两条长 Prefill 共享批次工作量
+
+沿用双长负载。A1 和 A2 仍用已经测过的每请求前缀感知策略，B 在其上增加批次预算。三段都使用独立 overlay，证据包校验两份补丁的哈希并从服务日志核对实际加载路径。
+
+B 用 `q × p + q × (q + 1) / 2 + 128 × q` 作为单请求工作量代理，分别反映因果 Attention 对数和随新增 token 增长的其他计算。800,000 是首轮共享预算，128 是启发式权重，单位为模型中的工作量分数。已有 Decode 且估计有多条 Prefill 时，将剩余预算按尚未入批的候选数分摊。原版 Scheduler 成功分配并记录调度 token 后才扣减，若本步发生优先级抢占则返还对应扣减。运行与等待分支使用各自的已计算 token 数。Decode 继续使用原有 token 与 KV 分配路径。
+
+同一台 T4 的八个配对波次对比短流停顿、较慢长流 TTFT、吞吐，以及逐 token 输出。再用独立 trace 看 1792-token 首步是否收窄、执行步是否增加。尚未按真实服务 SLO 拟合代理参数，也未验证多于两条长流的公平性。
+
+```bash
+python cloud/make_serving_stage1_colab.py --compare-kv-prefill --prefill-concurrency 2 --shared-prefill-budget --output dist/serving_shared_prefill_colab.py
+python benchmarks/run_serving_stage1.py --compare-kv-prefill --prefill-concurrency 2 --shared-prefill-budget --port 8030 --output-root dist/shared_prefill
+```

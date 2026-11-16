@@ -23,7 +23,7 @@ from bench_serving_stream import MODEL, REVISION, WORKLOADS, run
 from bench_serving_injection import align_trace, paired_trials, run_trial
 from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
 from bench_serving_decode_drift import CASES, describe, early_steps, replay, replay_matrix, target_row
-from kv_prefill_policy import PINNED_SCHEDULER_SHA256, prepare_overlay
+from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, prepare_overlay
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
 BASE_SOURCE_SHA256 = 'c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da'
@@ -187,21 +187,21 @@ def serving(directory, port, command, python_overlay=None):
             stop_server(process)
 
 
-def run_chunk_comparison(directory, first_port, count, overlay=None, long_count=1):
+def run_chunk_comparison(directory, first_port, count, overlay=None, long_count=1, control_overlay=None):
     timings = {}
     diagnostics = {}
     pure_prefill = {}
     for index, (arm, cap) in enumerate(ARMS):
         if overlay:
             cap = 512
-        candidate = overlay if arm == 'B' else None
+        active_overlay = overlay if arm == 'B' else control_overlay
         trial_dir = directory / arm
         trial_dir.mkdir()
         port = first_port + index
         command = serving_command(trial_dir, port, cap)
         save_json(trial_dir / 'command.json', command)
         print('CHUNK_ARM_START', arm, cap, flush=True)
-        with serving(trial_dir, port, command, candidate):
+        with serving(trial_dir, port, command, active_overlay):
             timings[arm] = observe_arm(port, count, trial_dir, save_json, bool(overlay), long_count=long_count)
             save_json(trial_dir / 'timing.json', timings[arm])
             if overlay:
@@ -218,7 +218,7 @@ def run_chunk_comparison(directory, first_port, count, overlay=None, long_count=
             traces = capture(port, trial_dir / 'trace', execute)
             trial = json.loads((trial_dir / 'profile.json').read_text(encoding='utf-8'))
             rank0 = next(p for p in traces if p.name.startswith('rank0.'))
-            alignment = chunk_alignment(trial, rank0, 0 if candidate else cap)
+            alignment = chunk_alignment(trial, rank0, 0 if active_overlay else cap)
             diagnostics[arm] = dict(files=[p.relative_to(directory).as_posix() for p in traces], **alignment)
             save_json(trial_dir / 'alignment.json', diagnostics[arm])
             print('CHUNK_TRACE', arm, json.dumps(diagnostics[arm]), flush=True)
@@ -268,12 +268,17 @@ def main():
     mode.add_argument('--compare-kv-prefill', action='store_true', help='Compare static 512 with prefix-aware policy.')
     mode.add_argument('--diagnose-decode-drift', action='store_true', help='Replay a static baseline token difference.')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
+    parser.add_argument('--shared-prefill-budget', action='store_true')
     args = parser.parse_args()
     if args.prefill_concurrency > 1 and not args.compare_kv_prefill:
         parser.error('--prefill-concurrency 2 requires --compare-kv-prefill')
+    if args.shared_prefill_budget and (not args.compare_kv_prefill or args.prefill_concurrency != 2):
+        parser.error('--shared-prefill-budget requires --compare-kv-prefill --prefill-concurrency 2')
     prefix = 'stage1'
     if args.compare_kv_prefill:
         prefix = 'kv_prefill_c2' if args.prefill_concurrency == 2 else 'kv_prefill'
+        if args.shared_prefill_budget:
+            prefix = 'kv_prefill_shared'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -329,11 +334,19 @@ def main():
             count = 1 if args.smoke else 8
             if args.compare_kv_prefill:
                 with TemporaryDirectory(prefix='kv_prefill_') as temporary:
-                    overlay, patch, sha = prepare_overlay(scheduler, Path(temporary))
+                    home = Path(temporary)
+                    overlay, patch, sha = prepare_overlay(scheduler, home / 'candidate',
+                                                          shared_budget=args.shared_prefill_budget)
                     (directory / 'kv_prefill.patch').write_text(patch, encoding='utf-8')
                     report['kv_policy'] = dict(base_sha256=PINNED_SCHEDULER_SHA256, patched_sha256=sha)
+                    control_overlay = None
+                    if args.shared_prefill_budget:
+                        control_overlay, control_patch, control_sha = prepare_overlay(scheduler, home / 'control')
+                        (directory / 'control_prefill.patch').write_text(control_patch, encoding='utf-8')
+                        report['kv_policy'].update(control_sha256=control_sha, shared_work_budget=SHARED_WORK_BUDGET)
                     report['chunk_cap'] = run_chunk_comparison(directory, args.port, count, overlay,
-                                                              long_count=args.prefill_concurrency)
+                                                              long_count=args.prefill_concurrency,
+                                                              control_overlay=control_overlay)
                 if digest(scheduler.read_bytes()) != PINNED_SCHEDULER_SHA256:
                     raise RuntimeError('Installed Scheduler changed during comparison')
             else:

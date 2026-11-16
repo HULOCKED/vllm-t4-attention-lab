@@ -18,7 +18,7 @@ from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, sum
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace, long_requests
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
-from kv_prefill_policy import PINNED_SCHEDULER_SHA256, patch_scheduler
+from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, patch_scheduler
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
 
@@ -283,10 +283,16 @@ def audit_chunk_cap(z, report, files_verified):
     upstream_scheduler = z.read('upstream_scheduler.py')
     require(b'long_prefill_token_threshold' in upstream_scheduler, 'Missing Scheduler source')
     policy = report.get('kv_policy')
+    shared = bool(policy and 'shared_work_budget' in policy)
     if policy:
         require(policy['base_sha256'] == PINNED_SCHEDULER_SHA256, 'Unexpected base Scheduler SHA')
-        require(hashlib.sha256(patch_scheduler(upstream_scheduler).encode()).hexdigest() ==
+        require(hashlib.sha256(patch_scheduler(upstream_scheduler, shared).encode()).hexdigest() ==
                 policy['patched_sha256'], 'Candidate Scheduler SHA differs')
+    if shared:
+        require(long_count == 2 and policy['shared_work_budget'] == SHARED_WORK_BUDGET,
+                'Shared-work comparison configuration differs')
+        require(hashlib.sha256(patch_scheduler(upstream_scheduler).encode()).hexdigest() ==
+                policy['control_sha256'], 'Control Scheduler SHA differs')
     timings = {}
     diagnostics = {}
     kernel_times = {}
@@ -300,12 +306,16 @@ def audit_chunk_cap(z, report, files_verified):
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
         for arm, cap in ARMS:
-            candidate = bool(policy) and arm == 'B'
+            candidate = bool(policy) and (shared or arm == 'B')
             if policy:
                 cap = 512
                 log = z.read(f'{arm}/server.log')
                 require((b'KV_PREFILL_POLICY_MODULE ' in log) == candidate,
                         f'{arm}: unexpected Scheduler provenance')
+                if shared:
+                    expected_path = b'/candidate/python_overlay/' if arm == 'B' else b'/control/python_overlay/'
+                    require(any(expected_path in line for line in log.splitlines()
+                                if b'KV_PREFILL_POLICY_MODULE ' in line), f'{arm}: loaded the wrong overlay')
                 pure = json.loads(z.read(f'{arm}/pure-prefill.json'))
                 expected = make_requests('prefill_c1', 8, 20261122)
                 require(len(pure['requests']) == len(expected) and
