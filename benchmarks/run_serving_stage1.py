@@ -22,6 +22,7 @@ import zipfile
 from bench_serving_stream import MODEL, REVISION, WORKLOADS, run
 from bench_serving_injection import align_trace, paired_trials, run_trial
 from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
+from bench_serving_decode_drift import CASES, describe, early_steps, replay, replay_matrix, target_row
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, prepare_overlay
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
@@ -227,6 +228,32 @@ def run_chunk_comparison(directory, first_port, count, overlay=None):
     return dict(**result, diagnostics=diagnostics)
 
 
+def run_decode_drift(directory, port, count):
+    with serving(directory, port, serving_command(directory, port, 512)):
+        for case in CASES:
+            replay(port, case, True, f'warm-{case}')
+        trials = replay_matrix(port, count)
+        save_json(directory / 'replays.json', trials)
+        observations = describe(trials)
+        print('DECODE_DRIFT_REPLAY', json.dumps(observations), flush=True)
+        diagnostics = {}
+        for case in CASES:
+            target = directory / f'profile-{case}.json'
+
+            def execute():
+                save_json(target, replay(port, case, True, f'profile-{case}'))
+
+            trace_files = capture(port, directory / 'trace', execute)
+            rank0 = next(p for p in trace_files if p.name.startswith('rank0.'))
+            trial = json.loads(target.read_text(encoding='utf-8'))
+            row = target_row(trial)
+            note = early_steps(trial, rank0)
+            diagnostics[case] = dict(files=[p.relative_to(directory).as_posix() for p in trace_files],
+                                     prefix=row['output_token_ids'][:2], **note)
+            print('DECODE_DRIFT_TRACE', case, json.dumps(diagnostics[case]), flush=True)
+    return dict(replays_per_case_and_logprob_setting=count, observations=observations, diagnostics=diagnostics)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
@@ -236,6 +263,7 @@ def main():
     mode.add_argument('--inject-probe', action='store_true', help='Probe a long request arriving during live Decode.')
     mode.add_argument('--compare-chunk-cap', action='store_true', help='Run the 0 / 512 / 0 cap comparison.')
     mode.add_argument('--compare-kv-prefill', action='store_true', help='Compare static 512 with prefix-aware policy.')
+    mode.add_argument('--diagnose-decode-drift', action='store_true', help='Replay a static baseline token difference.')
     args = parser.parse_args()
     prefix = 'stage1'
     if args.compare_kv_prefill:
@@ -244,11 +272,14 @@ def main():
         prefix = 'chunk_cap'
     elif args.inject_probe:
         prefix = 'injection'
+    elif args.diagnose_decode_drift:
+        prefix = 'decode_drift'
     directory = args.output_root.resolve() / datetime.now(timezone.utc).strftime(f'{prefix}_%Y%m%d_%H%M%S_%f_utc')
     directory.mkdir(parents=True)
     for source_file in (Path(__file__), Path(__file__).with_name('bench_serving_stream.py'),
                         Path(__file__).with_name('bench_serving_injection.py'),
                         Path(__file__).with_name('bench_serving_chunk_cap.py'),
+                        Path(__file__).with_name('bench_serving_decode_drift.py'),
                         Path(__file__).with_name('kv_prefill_policy.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
     report = dict(status='RUNNING', model=MODEL, revision=REVISION, commit=COMMIT,
@@ -278,6 +309,11 @@ def main():
             raise RuntimeError('Baseline requires the upstream, unmodified Attention source')
         save_json(directory / 'dependencies.json', sorted((d.metadata['Name'], d.version)
                   for d in distributions() if d.metadata['Name']))
+        if args.diagnose_decode_drift:
+            report['command'] = serving_command(directory, args.port, 512)
+            report['decode_drift'] = run_decode_drift(directory, args.port, 1 if args.smoke else 12)
+            report['status'] = 'PASS'
+            return
         if args.compare_chunk_cap or args.compare_kv_prefill:
             scheduler = Path(installed.locate_file('vllm/v1/core/sched/scheduler.py'))
             scheduler_source = scheduler.read_text(encoding='utf-8')

@@ -10,10 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stream.py',
          'benchmarks/bench_serving_injection.py', 'benchmarks/bench_serving_chunk_cap.py',
-         'benchmarks/kv_prefill_policy.py', 'benchmarks/run_serving_stage1.py')
+         'benchmarks/bench_serving_decode_drift.py', 'benchmarks/kv_prefill_policy.py',
+         'benchmarks/run_serving_stage1.py')
 
 
-def build(smoke, inject_probe=False, compare_chunk_cap=False, compare_kv_prefill=False):
+def build(smoke, inject_probe=False, compare_chunk_cap=False, compare_kv_prefill=False,
+          diagnose_decode_drift=False):
     bundle = {}
     for name in FILES:
         data = (ROOT / name).read_bytes()
@@ -51,6 +53,8 @@ if {compare_chunk_cap!r}:
     command.extend(['--compare-chunk-cap', '--port', '8017'])
 if {compare_kv_prefill!r}:
     command.extend(['--compare-kv-prefill', '--port', '8021'])
+if {diagnose_decode_drift!r}:
+    command.extend(['--diagnose-decode-drift', '--port', '8025'])
 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 try:
     for line in process.stdout:
@@ -79,9 +83,11 @@ if __name__ == '__main__':
     mode.add_argument('--inject-probe', action='store_true')
     mode.add_argument('--compare-chunk-cap', action='store_true')
     mode.add_argument('--compare-kv-prefill', action='store_true')
+    mode.add_argument('--diagnose-decode-drift', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    code = build(args.smoke, args.inject_probe, args.compare_chunk_cap, args.compare_kv_prefill)
+    code = build(args.smoke, args.inject_probe, args.compare_chunk_cap, args.compare_kv_prefill,
+                 args.diagnose_decode_drift)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(code, encoding='utf-8')

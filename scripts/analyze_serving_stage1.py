@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
+from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, patch_scheduler
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
@@ -358,6 +359,36 @@ def audit_chunk_cap(z, report, files_verified):
     return audited
 
 
+def audit_decode_drift(z, report, files_verified):
+    drift = report['decode_drift']
+    count = 1 if report['smoke'] else 12
+    trials = json.loads(z.read('replays.json'))
+    require(Counter((t['case'], t['scored']) for t in trials) ==
+            {(c, scored): count for c in CASES for scored in (False, True)}, 'Replay matrix differs')
+    expected = make_requests('decode_c4', 3, SEED)
+    for trial in trials:
+        rows = trial['requests']
+        intended = [expected[TARGET]] if trial['case'] == 'solo' else expected
+        require(len(rows) == len(intended), 'Wrong replay size')
+        for row, request in zip(rows, intended, strict=True):
+            require(all(row[k] == v for k, v in request.items()) and
+                    len(row['output_token_ids']) == request['output_length'] and
+                    sum(c['tokens'] for c in row['chunks']) == request['output_length'],
+                    'Wrong replay request or response')
+            require((len(row.get('top_logprobs', [])) == request['output_length']) == trial['scored'],
+                    'Wrong logprob capture mode')
+    observations = describe(trials)
+    require(observations == drift['observations'], 'Replay observations differ')
+    require(set(drift['diagnostics']) == set(CASES), 'Incomplete replay traces')
+    for case, diagnostic in drift['diagnostics'].items():
+        trial = json.loads(z.read(f'profile-{case}.json'))
+        trace = next(name for name in diagnostic['files'] if name.startswith('trace/rank0.'))
+        steps = early_steps(trial, io.BytesIO(z.read(trace)))
+        require(diagnostic == dict(files=diagnostic['files'], prefix=target_row(trial)['output_token_ids'][:2],
+                                   **steps), 'Replay trace alignment differs')
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **drift)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -369,6 +400,8 @@ def audit(archive):
         require(report['status'] == 'PASS', 'Capture did not finish successfully')
         require(report['commit'] == COMMIT and report['baseline_source_sha256'] == BASE_SOURCE_SHA256,
                 'Source is not the recorded baseline')
+        if 'decode_drift' in report:
+            return audit_decode_drift(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:

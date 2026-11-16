@@ -27,9 +27,10 @@ def make_requests(case, count, seed):
                  output_length=shapes[i % len(shapes)][1]) for i in range(count)]
 
 
-def read_completion(response, start_ns, on_tokens=None):
+def read_completion(response, start_ns, on_tokens=None, capture_logprobs=False):
     usage, finished, done = None, None, False
     token_ids, chunks = [], []
+    token_scores = []
     for raw_line in response:
         if not raw_line.startswith(b'data:'):
             continue
@@ -48,13 +49,21 @@ def read_completion(response, start_ns, on_tokens=None):
             if ids:
                 chunks.append(dict(ms=elapsed, tokens=len(ids)))
                 token_ids.extend(ids)
+                if capture_logprobs:
+                    scores = (choice.get('logprobs') or {}).get('top_logprobs') or []
+                    if len(scores) != len(ids):
+                        raise RuntimeError('Missing per-token logprobs in the response')
+                    token_scores.extend(scores)
                 if on_tokens is not None:
                     on_tokens(len(token_ids), elapsed)
             if choice.get('finish_reason') is not None:
                 finished = choice['finish_reason']
     if not done or not usage or not chunks or finished != 'length':
         raise RuntimeError(f'Incomplete stream: done={done}, usage={usage}, finish={finished}')
-    return dict(usage=usage, chunks=chunks, output_token_ids=token_ids, finish_reason=finished)
+    result = dict(usage=usage, chunks=chunks, output_token_ids=token_ids, finish_reason=finished)
+    if capture_logprobs:
+        result['top_logprobs'] = token_scores
+    return result
 
 
 def summary(rows, duration_ms):
@@ -89,20 +98,23 @@ def summarize_shapes(rows, duration_ms):
             for key, group in groups.items()}
 
 
-def send_request(request, port, request_prefix, started, on_tokens=None):
+def send_request(request, port, request_prefix, started, on_tokens=None, top_logprobs=0):
     request_id = f'{request_prefix}-{request["index"]}'
-    payload = json.dumps(dict(model=MODEL, prompt=request['prompt'], max_tokens=request['output_length'],
-                              temperature=0, seed=0, ignore_eos=True, add_special_tokens=False,
-                              return_token_ids=True, stream=True, request_id=request_id,
-                              stream_options=dict(include_usage=True)))
+    payload = dict(model=MODEL, prompt=request['prompt'], max_tokens=request['output_length'],
+                   temperature=0, seed=0, ignore_eos=True, add_special_tokens=False,
+                   return_token_ids=True, stream=True, request_id=request_id,
+                   stream_options=dict(include_usage=True))
+    if top_logprobs:
+        payload.update(logprobs=top_logprobs, return_tokens_as_token_ids=True)
+    encoded = json.dumps(payload)
     connection = HTTPConnection('127.0.0.1', port, timeout=180)
     start = time.perf_counter_ns()
     try:
-        connection.request('POST', '/v1/completions', payload, {'Content-Type': 'application/json'})
+        connection.request('POST', '/v1/completions', encoded, {'Content-Type': 'application/json'})
         response = connection.getresponse()
         if response.status != 200:
             raise RuntimeError(f'{request_id}: HTTP {response.status} {response.read(1500)!r}')
-        row = read_completion(response, start, on_tokens)
+        row = read_completion(response, start, on_tokens, capture_logprobs=bool(top_logprobs))
         elapsed_ms = (time.perf_counter_ns() - start) / 1e6
     finally:
         connection.close()
