@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict
 import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import statistics
@@ -13,6 +14,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
+from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
 
@@ -149,6 +151,51 @@ def compare_stream_gaps(rows, threshold_ms=50):
                 gaps=gaps)
 
 
+def audit_injection(z, report, files_verified):
+    probe = report['injection_probe']
+    count = 1 if report['smoke'] else 8
+    pair_effects = []
+    for i in range(count):
+        pair = json.loads(z.read(f'pair-{i}.json'))
+        control, injected = (pair['arms'][arm] for arm in ('control', 'injected'))
+        seed = 20261116 + i
+        expected = make_requests('decode_c4', 3, seed)
+        require(control['seed'] == injected['seed'] == seed, f'Pair {i}: seed differs')
+        require(control['injected'] is None and injected['injected']['started_ms'] == injected['anchor_ms'],
+                f'Pair {i}: misplaced injection')
+        long_request = make_requests('prefill_c1', 1, seed ^ 0x271A)[0]
+        require(injected['injected']['prompt'] == long_request['prompt'] and
+                len(injected['injected']['output_token_ids']) == 1, f'Pair {i}: wrong long request')
+        for trial in (control, injected):
+            require(len(trial['requests']) == len(trial['windows']) == len(expected), f'Pair {i}: missing stream')
+            for row, window, request in zip(trial['requests'], trial['windows'], expected, strict=True):
+                require(all(row[key] == value for key, value in request.items()) and
+                        len(row['output_token_ids']) == request['output_length'] and
+                        len(row['chunks']) == request['output_length'] and
+                        all(c['tokens'] == 1 for c in row['chunks']), f'Pair {i}: unexpected workload')
+                times = [c['ms'] + row['started_ms'] for c in row['chunks']]
+                anchor = sum(t <= trial['anchor_ms'] for t in times)
+                require(anchor == window['tokens_at_anchor'] and
+                        GATE_TOKENS <= anchor <= len(times) - WINDOW_TOKENS, f'Pair {i}: invalid gate')
+                gaps = [b - a for a, b in zip(times[anchor-1:anchor+WINDOW_TOKENS-1], times[anchor:anchor+WINDOW_TOKENS])]
+                require(max(gaps) == window['max_gap_ms'], f'Pair {i}: gap differs')
+        effects = [b['max_gap_ms'] - a['max_gap_ms']
+                   for a, b in zip(control['windows'], injected['windows'], strict=True)]
+        require(effects == pair['paired_gap_delta_ms'], f'Pair {i}: effect differs')
+        pair_effects.append(statistics.median(effects))
+    require(probe['timing'] == dict(pairs=count, median_pair_effect_ms=statistics.median(pair_effects),
+                                   pair_effects_ms=pair_effects), 'Paired summary differs')
+    require(len(probe['diagnostics']) == (1 if report['smoke'] else 2), 'Missing diagnostic trace')
+    for index, diagnostic in enumerate(probe['diagnostics']):
+        raw = json.loads(z.read(f'profile-injected-{index}.json'))
+        expected_alignment = json.loads(z.read(f'profile-injected-{index}-alignment.json'))
+        trace = next(p for p in diagnostic['files'] if p.startswith('trace/rank0.'))
+        actual_alignment = align_trace(raw, io.BytesIO(z.read(trace)))
+        require(actual_alignment == expected_alignment and
+                diagnostic == dict(files=diagnostic['files'], **expected_alignment), 'Alignment differs')
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **probe)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -160,6 +207,8 @@ def audit(archive):
         require(report['status'] == 'PASS', 'Capture did not finish successfully')
         require(report['commit'] == COMMIT and report['baseline_source_sha256'] == BASE_SOURCE_SHA256,
                 'Source is not the recorded baseline')
+        if 'injection_probe' in report:
+            return audit_injection(z, report, len(manifest))
         repetitions, count = (1, 4) if report['smoke'] else (3, 16)
         require(set(report['benchmark_cases']) == {f'bench-{i}-{case}' for i in range(repetitions) for case in WORKLOADS},
                 'Incomplete benchmark matrix')

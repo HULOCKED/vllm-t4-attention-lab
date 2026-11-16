@@ -75,6 +75,8 @@ python scripts/analyze_serving_stage1.py \
 
 ## Decode 中途注入长 Prefill
 
+T4 配对实验与 GPU 对齐结果见 [2026-11-16 注入实验报告](../results/t4_decode_prefill_injection_20261116.md)。
+
 固定同一 T4、模型、Attention 后端与服务参数。每对实验重放相同的三条 128 输入 / 64 输出 token 的短请求，并随机化两组的先后顺序。等三条流各至少收到 8 个 token 后，实验组再发送一条 1536 输入 / 1 输出 token 的长请求；对照组在达到同一个条件时开始观察原有三条流。
 
 ```text
