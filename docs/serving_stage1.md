@@ -72,3 +72,21 @@ python scripts/analyze_serving_stage1.py \
 ## 进入第二阶段之前
 
 先检查四组流式基线的请求全部成功。观察 TTFT、TPOT、吞吐跨轮波动，再把一个重复出现的现象和 CPU/GPU trace、队列或 Prefill/Decode 指标联系起来。若只有旧 trace，当前能成立的结论限于该 Prefill 窗口。候选方向和对照变量由新数据决定。
+
+## Decode 中途注入长 Prefill
+
+固定同一 T4、模型、Attention 后端与服务参数。每对实验重放相同的三条 128 输入 / 64 输出 token 的短请求，并随机化两组的先后顺序。等三条流各至少收到 8 个 token 后，实验组再发送一条 1536 输入 / 1 输出 token 的长请求；对照组在达到同一个条件时开始观察原有三条流。
+
+```text
+两组      三条短请求 → 三条流都收到第 8 个 token → 观察后续 16 个间隔
+实验组                                             ↑ 发送第四条长请求
+```
+
+每条短请求比较从发送时点（或对照组达到条件的时点）起，连续 16 个返回 token 对应的**最大出 token 间隔**，含跨越锚点的间隔。每对先按同一请求索引求差，再取三条差值的中位数。正式采集 8 对，另采同样注入流程的 2 份 Profiler trace；短预检缩为 1 对与 1 份 trace。
+
+客户端以单调时钟计延迟，同时采样单调时钟与系统时间的对应关系。对诊断轮用 Kineto 的 `baseTimeNanoseconds` 和事件时间将 GPU 步折算到同一时间轴，记录 1536-token 步是否同时带 Decode、以及该 GPU 步与三条流的最长间隔分别重叠多久。客户端时钟校验失败或没匹配到完整 1536-token 步时，诊断标记为 `inconclusive`。分析时核对每对实际锚点处的 token 序号。 [Kineto trace 时间基准源码](https://github.com/pytorch/kineto/blob/main/libkineto/src/output_json.cpp)
+
+```bash
+python cloud/make_serving_stage1_colab.py --inject-probe --output dist/serving_middecode_colab.py
+python benchmarks/run_serving_stage1.py --inject-probe --port 8016 --output-root dist/injection
+```

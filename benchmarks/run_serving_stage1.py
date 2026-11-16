@@ -18,6 +18,7 @@ import traceback
 import zipfile
 
 from bench_serving_stream import MODEL, REVISION, WORKLOADS, run
+from bench_serving_injection import align_trace, paired_trials, run_trial
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
 BASE_SOURCE_SHA256 = 'c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da'
@@ -90,15 +91,62 @@ def archive_run(directory):
     print(f'STAGE1_ARCHIVE {archive} {archive.stat().st_size} {digest(archive.read_bytes())}', flush=True)
 
 
+def capture(port, trace_root, execute):
+    existing = set(trace_root.rglob('*.pt.trace.json*'))
+    server_call(port, 'POST', '/start_profile', 60)
+    try:
+        execute()
+    finally:
+        server_call(port, 'POST', '/stop_profile', 240)
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        created = set(trace_root.rglob('*.pt.trace.json*')) - existing
+        if any(p.name.startswith('rank0.') for p in created):
+            return sorted(created)
+        time.sleep(1)
+    raise RuntimeError('rank0 GPU trace not found')
+
+
+def run_injection_probe(port, directory, trace_root, smoke):
+    for inject in (False, True):
+        run_trial(port, 20261113, f'warm-gate-{inject}', inject)
+
+    def save_pair(pair, data):
+        save_json(directory / f'pair-{pair}.json', data)
+        print('INJECTION_PAIR', pair, data['paired_gap_delta_ms'], flush=True)
+
+    timing = paired_trials(port, 1 if smoke else 8, save_pair)
+    diagnostics = []
+    for index in range(1 if smoke else 2):
+        tag = f'profile-injected-{index}'
+        target = directory / f'{tag}.json'
+
+        def execute():
+            save_json(target, run_trial(port, 20261120 + index, tag, True))
+
+        traces = capture(port, trace_root, execute)
+        rank0 = next(p for p in traces if p.name.startswith('rank0.'))
+        alignment = align_trace(json.loads(target.read_text(encoding='utf-8')), rank0)
+        save_json(directory / f'{tag}-alignment.json', alignment)
+        diagnostics.append(dict(files=[p.relative_to(directory).as_posix() for p in traces], **alignment))
+        print('INJECTION_TRACE', tag, alignment['status'], alignment['full_prompt_steps'], flush=True)
+    result = dict(timing=timing, diagnostics=diagnostics)
+    print('INJECTION_RESULT', json.dumps(timing), flush=True)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
     parser.add_argument('--port', type=int, default=8015)
     parser.add_argument('--smoke', action='store_true', help='Short end-to-end smoke, excluded from formal baseline.')
+    parser.add_argument('--inject-probe', action='store_true', help='Probe a long request arriving during live Decode.')
     args = parser.parse_args()
-    directory = args.output_root.resolve() / datetime.now(timezone.utc).strftime('stage1_%Y%m%d_%H%M%S_%f_utc')
+    prefix = 'injection' if args.inject_probe else 'stage1'
+    directory = args.output_root.resolve() / datetime.now(timezone.utc).strftime(f'{prefix}_%Y%m%d_%H%M%S_%f_utc')
     directory.mkdir(parents=True)
-    for source_file in (Path(__file__), Path(__file__).with_name('bench_serving_stream.py')):
+    for source_file in (Path(__file__), Path(__file__).with_name('bench_serving_stream.py'),
+                        Path(__file__).with_name('bench_serving_injection.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
     report = dict(status='RUNNING', model=MODEL, revision=REVISION, commit=COMMIT,
                   smoke=args.smoke, benchmark_cases=[], profile_cases={})
@@ -152,6 +200,10 @@ def main():
             if 'Using AttentionBackendEnum.TRITON_ATTN backend.' not in server_log.read_text(encoding='utf-8', errors='replace'):
                 raise RuntimeError('Server log did not confirm TRITON_ATTN')
             print('STAGE1_SERVER_READY', flush=True)
+            if args.inject_probe:
+                report['injection_probe'] = run_injection_probe(args.port, directory, trace_root, args.smoke)
+                report['status'] = 'PASS'
+                return
             for case in WORKLOADS:
                 run(case, 4, 20261114, args.port, f'warm-{case}')
             rng = random.Random(20261115)
@@ -167,23 +219,12 @@ def main():
                     report['benchmark_cases'].append(tag)
                     print('STAGE1_BENCH', tag, json.dumps(result['summary']), flush=True)
             for case in (('prefill_c1',) if args.smoke else ('prefill_c1', 'decode_c1', 'mixed_c4')):
-                existing = set(trace_root.rglob('*.pt.trace.json*'))
-                server_call(args.port, 'POST', '/start_profile', 60)
-                try:
+                def execute():
                     diagnostic = run(case, 4 if case == 'mixed_c4' else 1, 20261119, args.port, f'profile-{case}')
                     save_json(directory / f'profile-{case}.json', diagnostic)
-                finally:
-                    server_call(args.port, 'POST', '/stop_profile', 240)
-                deadline = time.monotonic() + 30
-                created = set()
-                while time.monotonic() < deadline:
-                    created = set(trace_root.rglob('*.pt.trace.json*')) - existing
-                    if any(p.name.startswith('rank0.') for p in created):
-                        break
-                    time.sleep(1)
-                if not any(p.name.startswith('rank0.') for p in created):
-                    raise RuntimeError(f'{case}: rank0 GPU trace not found')
-                report['profile_cases'][case] = sorted(p.relative_to(directory).as_posix() for p in created)
+
+                created = capture(args.port, trace_root, execute)
+                report['profile_cases'][case] = [p.relative_to(directory).as_posix() for p in created]
                 print('STAGE1_TRACE', case, report['profile_cases'][case], flush=True)
         report['status'] = 'PASS'
     except BaseException:

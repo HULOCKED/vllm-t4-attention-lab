@@ -27,7 +27,7 @@ def make_requests(case, count, seed):
                  output_length=shapes[i % len(shapes)][1]) for i in range(count)]
 
 
-def read_completion(response, start_ns):
+def read_completion(response, start_ns, on_tokens=None):
     usage, finished, done = None, None, False
     token_ids, chunks = [], []
     for raw_line in response:
@@ -48,6 +48,8 @@ def read_completion(response, start_ns):
             if ids:
                 chunks.append(dict(ms=elapsed, tokens=len(ids)))
                 token_ids.extend(ids)
+                if on_tokens is not None:
+                    on_tokens(len(token_ids), elapsed)
             if choice.get('finish_reason') is not None:
                 finished = choice['finish_reason']
     if not done or not usage or not chunks or finished != 'length':
@@ -87,35 +89,38 @@ def summarize_shapes(rows, duration_ms):
             for key, group in groups.items()}
 
 
+def send_request(request, port, request_prefix, started, on_tokens=None):
+    request_id = f'{request_prefix}-{request["index"]}'
+    payload = json.dumps(dict(model=MODEL, prompt=request['prompt'], max_tokens=request['output_length'],
+                              temperature=0, seed=0, ignore_eos=True, add_special_tokens=False,
+                              return_token_ids=True, stream=True, request_id=request_id,
+                              stream_options=dict(include_usage=True)))
+    connection = HTTPConnection('127.0.0.1', port, timeout=180)
+    start = time.perf_counter_ns()
+    try:
+        connection.request('POST', '/v1/completions', payload, {'Content-Type': 'application/json'})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f'{request_id}: HTTP {response.status} {response.read(1500)!r}')
+        row = read_completion(response, start, on_tokens)
+        elapsed_ms = (time.perf_counter_ns() - start) / 1e6
+    finally:
+        connection.close()
+    usage = row['usage']
+    cached = (usage.get('prompt_tokens_details') or {}).get('cached_tokens')
+    if (usage['prompt_tokens'], usage['completion_tokens'], len(row['output_token_ids'])) != (
+            len(request['prompt']), request['output_length'], request['output_length']) or cached not in (None, 0):
+        raise RuntimeError(f'{request_id}: unexpected token counts/cache hits: {usage}')
+    return dict(row, **request, request_id=request_id,
+                started_ms=(start - started) / 1e6, e2e_ms=elapsed_ms)
+
 def run(case, count, seed, port, request_prefix):
     concurrency, _ = WORKLOADS[case]
     requests = make_requests(case, count, seed)
     started = time.perf_counter_ns()
 
     def send(request):
-        request_id = f'{request_prefix}-{request["index"]}'
-        payload = json.dumps(dict(model=MODEL, prompt=request['prompt'], max_tokens=request['output_length'],
-                                  temperature=0, seed=0, ignore_eos=True, add_special_tokens=False,
-                                  return_token_ids=True, stream=True, request_id=request_id,
-                                  stream_options=dict(include_usage=True)))
-        connection = HTTPConnection('127.0.0.1', port, timeout=180)
-        start = time.perf_counter_ns()
-        try:
-            connection.request('POST', '/v1/completions', payload, {'Content-Type': 'application/json'})
-            response = connection.getresponse()
-            if response.status != 200:
-                raise RuntimeError(f'{request_id}: HTTP {response.status} {response.read(1500)!r}')
-            row = read_completion(response, start)
-            elapsed_ms = (time.perf_counter_ns() - start) / 1e6
-        finally:
-            connection.close()
-        usage = row['usage']
-        cached = (usage.get('prompt_tokens_details') or {}).get('cached_tokens')
-        if (usage['prompt_tokens'], usage['completion_tokens'], len(row['output_token_ids'])) != (
-                len(request['prompt']), request['output_length'], request['output_length']) or cached not in (None, 0):
-            raise RuntimeError(f'{request_id}: unexpected token counts/cache hits: {usage}')
-        return dict(row, **request, request_id=request_id,
-                    started_ms=(start - started) / 1e6, e2e_ms=elapsed_ms)
+        return send_request(request, port, request_prefix, started)
 
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         rows = list(pool.map(send, requests))

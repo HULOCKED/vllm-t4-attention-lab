@@ -9,10 +9,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stream.py',
-         'benchmarks/run_serving_stage1.py')
+         'benchmarks/bench_serving_injection.py', 'benchmarks/run_serving_stage1.py')
 
 
-def build(smoke):
+def build(smoke, inject_probe=False):
     bundle = {}
     for name in FILES:
         data = (ROOT / name).read_bytes()
@@ -44,6 +44,8 @@ if not python.is_file():
 command = [str(python), '-u', str(root / 'run_serving_stage1.py'), '--output-root', str(root / 'runs')]
 if {smoke!r}:
     command.append('--smoke')
+if {inject_probe!r}:
+    command.extend(['--inject-probe', '--port', '8016'])
 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 try:
     for line in process.stdout:
@@ -68,9 +70,10 @@ if code:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--inject-probe', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    code = build(args.smoke)
+    code = build(args.smoke, args.inject_probe)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(code, encoding='utf-8')
