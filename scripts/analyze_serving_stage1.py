@@ -155,6 +155,8 @@ def audit_injection(z, report, files_verified):
     probe = report['injection_probe']
     count = 1 if report['smoke'] else 8
     pair_effects = []
+    control_gaps, injected_gaps, long_ttfts, anchor_tokens = [], [], [], []
+    matching_token_sequences = 0
     for i in range(count):
         pair = json.loads(z.read(f'pair-{i}.json'))
         control, injected = (pair['arms'][arm] for arm in ('control', 'injected'))
@@ -183,6 +185,12 @@ def audit_injection(z, report, files_verified):
                    for a, b in zip(control['windows'], injected['windows'], strict=True)]
         require(effects == pair['paired_gap_delta_ms'], f'Pair {i}: effect differs')
         pair_effects.append(statistics.median(effects))
+        control_gaps.extend(w['max_gap_ms'] for w in control['windows'])
+        injected_gaps.extend(w['max_gap_ms'] for w in injected['windows'])
+        long_ttfts.append(injected['injected']['chunks'][0]['ms'])
+        anchor_tokens.extend(w['tokens_at_anchor'] for arm in (control, injected) for w in arm['windows'])
+        matching_token_sequences += sum(a['output_token_ids'] == b['output_token_ids']
+                                        for a, b in zip(control['requests'], injected['requests'], strict=True))
     require(probe['timing'] == dict(pairs=count, median_pair_effect_ms=statistics.median(pair_effects),
                                    pair_effects_ms=pair_effects), 'Paired summary differs')
     require(len(probe['diagnostics']) == (1 if report['smoke'] else 2), 'Missing diagnostic trace')
@@ -193,7 +201,12 @@ def audit_injection(z, report, files_verified):
         actual_alignment = align_trace(raw, io.BytesIO(z.read(trace)))
         require(actual_alignment == expected_alignment and
                 diagnostic == dict(files=diagnostic['files'], **expected_alignment), 'Alignment differs')
-    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **probe)
+    observed = dict(control_short_gap_p50_ms=statistics.median(control_gaps),
+                    injected_short_gap_p50_ms=statistics.median(injected_gaps),
+                    long_ttft_p50_ms=statistics.median(long_ttfts),
+                    anchor_token_range=[min(anchor_tokens), max(anchor_tokens)],
+                    matching_short_token_sequences=matching_token_sequences, compared_short_sequences=len(control_gaps))
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], observed=observed, **probe)
 
 
 def audit(archive):

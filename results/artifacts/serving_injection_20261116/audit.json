@@ -1,0 +1,216 @@
+{
+  "status": "PASS",
+  "files_verified": 24,
+  "smoke": false,
+  "observed": {
+    "control_short_gap_p50_ms": 7.366394499999998,
+    "injected_short_gap_p50_ms": 200.756549,
+    "long_ttft_p50_ms": 239.036339,
+    "anchor_token_range": [
+      8,
+      9
+    ],
+    "matching_short_token_sequences": 24,
+    "compared_short_sequences": 24
+  },
+  "timing": {
+    "pairs": 8,
+    "median_pair_effect_ms": 193.220842,
+    "pair_effects_ms": [
+      192.99152500000002,
+      193.450159,
+      194.98177500000006,
+      182.172903,
+      190.33405099999996,
+      193.529466,
+      180.64366500000006,
+      198.22858000000002
+    ]
+  },
+  "diagnostics": [
+    {
+      "files": [
+        "trace/087d9ca67d5a_5096.async_llm.1794811102072047442.pt.trace.json.gz",
+        "trace/rank0.1794811102282945553.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injected_send_ms": 147.296006,
+      "injected_first_token_ms": 391.29289700000004,
+      "steps": [
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 390.695135,
+          "end_ms": 395.188524,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0.0008360000000493528
+          ]
+        },
+        {
+          "name": "execute_context_1(1536)_generation_3(3)",
+          "start_ms": 163.732244,
+          "end_ms": 383.848994,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            177.87340100000003,
+            178.122602,
+            177.655348
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 140.943809,
+          "end_ms": 145.47652599999998,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 385.037418,
+          "end_ms": 389.528727,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            4.491309000000001,
+            4.491309000000001,
+            4.491309000000001
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 155.255828,
+          "end_ms": 162.56279600000002,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 146.644758,
+          "end_ms": 154.088971,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "full_prompt_steps": [
+        {
+          "name": "execute_context_1(1536)_generation_3(3)",
+          "start_ms": 163.732244,
+          "end_ms": 383.848994,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            177.87340100000003,
+            178.122602,
+            177.655348
+          ]
+        }
+      ]
+    },
+    {
+      "files": [
+        "trace/087d9ca67d5a_5096.async_llm.1794811106648835545.pt.trace.json.gz",
+        "trace/rank0.1794811106869519313.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injected_send_ms": 148.295016,
+      "injected_first_token_ms": 479.11127,
+      "steps": [
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 477.799833,
+          "end_ms": 482.344518,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            1.008021000000042,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "execute_context_1(1536)_generation_3(3)",
+          "start_ms": 162.613439,
+          "end_ms": 470.92361200000005,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            278.20180100000005,
+            278.12714000000005,
+            278.58738600000004
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 154.452249,
+          "end_ms": 161.20134,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 472.11178,
+          "end_ms": 476.630641,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            4.518861000000015,
+            4.518861000000015,
+            4.518861000000015
+          ]
+        },
+        {
+          "name": "execute_context_0(0)_generation_3(3)",
+          "start_ms": 146.28389,
+          "end_ms": 153.042325,
+          "context_tokens": 0,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "full_prompt_steps": [
+        {
+          "name": "execute_context_1(1536)_generation_3(3)",
+          "start_ms": 162.613439,
+          "end_ms": 470.92361200000005,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            278.20180100000005,
+            278.12714000000005,
+            278.58738600000004
+          ]
+        }
+      ]
+    }
+  ]
+}

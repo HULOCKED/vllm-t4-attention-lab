@@ -17,6 +17,8 @@
 
 八对增量的中位数为 **193.22 ms**。八对全部出现增量。正式计时未启用 Profiler。
 
+本地按组汇总各 24 条短请求的最大出 token 间隔，对照组 P50 **7.37 ms**，注入组 P50 **200.76 ms**。这是按请求汇总的描述统计，配对效应用上表。两组的观察锚点都落在收到第 8–9 个 token 之后。八条正式长请求的 TTFT P50 为 **239.04 ms**，24 对短流的输出 token 序列逐个一致。服务日志里唯一一次推理期 Triton JIT 警告出现在预热，早于第一对正式计时。
+
 ## 诊断轮的执行时间线
 
 | 诊断轮 | GPU 步中的 Prefill / Decode token | GPU 步注解跨度（ms） | 与三条出 token 停顿分别重叠（ms） |
@@ -34,4 +36,4 @@ GPU         [ Decode ][        1536 个 Prefill + 3 个 Decode token       ][ De
 
 下一步检验缩小单步长 Prefill 的 token 数，能把多少最长出 token 间隔分摊到多个执行步。保持请求与服务配置中其余变量一致，同时测短流最大间隔、TPOT、长请求 TTFT 和总吞吐，并以 trace 确认实际分块。若现有机制能达到目标，测清代价后再判断是否值得改 Scheduler。
 
-本表和结论来自 Colab 完成输出，ZIP 生成时已核对成员哈希。本地归档待下载。证据路径为 `/content/vllm_serving_stage1_jof0t3zh/runs/injection_20261116_063535_566106_utc.zip`，大小 1,810,813 字节，SHA256 `ef5939488ca8b0acd4905bed6172269406ae3557a3f9d1ad23092ff6e765da8c`。
+[原始 ZIP](artifacts/serving_injection_20261116/evidence.zip) 为 1,810,813 字节，SHA256 `ef5939488ca8b0acd4905bed6172269406ae3557a3f9d1ad23092ff6e765da8c`，与 Colab 生成值一致。[本地审计](artifacts/serving_injection_20261116/audit.json) 校验了 24 个成员，复算了八对请求的延迟和两份 trace 对齐，结果为 `PASS`。
