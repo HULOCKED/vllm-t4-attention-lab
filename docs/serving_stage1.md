@@ -130,6 +130,8 @@ python benchmarks/run_serving_stage1.py --compare-kv-prefill --port 8021 --outpu
 
 ## 静态基线第 2 个 token 的复测
 
+结果见 [T4 静态基线 token 分歧复测](../results/t4_decode_drift_20261116.md)。
+
 从同一个 seed 20261121 重建三条 128/64 请求，目标为原波次的第三条。固定原版 Scheduler 和静态 512，分别重放目标单独运行、三条同时发送、两条同伴提前 15 ms。原有输出分歧发生在长请求发送前，复测聚焦于第 2 个输出 token。
 
 各条件分别采 12 次普通输出和 12 次带 top-5 logprobs 的输出，交错顺序，避免把记录分数本身引起的执行差异归到组批。仅当首 token 为 315 且 ID 220、279 同在返回候选里时计算两者 logprob 差。三种组批条件各另采一次 GPU trace，记录到目标第 2 个输出事件之前出现的调度步。并发 GPU 步的标签描述整个批次的组成，对单条请求做精确归因需要请求级步标记。 [vLLM Completion 协议](https://docs.vllm.ai/en/stable/api/vllm/entrypoints/openai/completion/protocol/)
