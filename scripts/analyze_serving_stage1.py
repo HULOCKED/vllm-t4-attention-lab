@@ -242,6 +242,34 @@ def summarize_chunk_kernels(alignment, trial, trace):
     return result
 
 
+def output_differences(baseline, trial, trial_index):
+    result = []
+    base_rows = [*baseline['requests'], baseline['injected']]
+    trial_rows = [*trial['requests'], trial['injected']]
+    for a, b in zip(base_rows, trial_rows, strict=True):
+        mismatches = [(i, left, right) for i, (left, right) in
+                      enumerate(zip(a['output_token_ids'], b['output_token_ids'], strict=True), 1)
+                      if left != right]
+        if not mismatches:
+            continue
+        ordinal, left, right = mismatches[0]
+
+        def relative_to_injection(row, arm):
+            remaining = ordinal
+            for event in row['chunks']:
+                remaining -= event['tokens']
+                if remaining <= 0:
+                    return round(row['started_ms'] + event['ms'] - arm['anchor_ms'], 6)
+            raise ValueError('Divergent token has no SSE event')
+
+        result.append(dict(trial=trial_index, seed=trial['seed'], request_index=b['index'],
+                           first_different_token=ordinal, token_ids=[left, right],
+                           differing_positions=len(mismatches),
+                           first_difference_from_injection_ms=[
+                               relative_to_injection(a, baseline), relative_to_injection(b, trial)]))
+    return result
+
+
 def audit_chunk_cap(z, report, files_verified):
     chunk = report['chunk_cap']
     count = 1 if report['smoke'] else 8
@@ -259,6 +287,7 @@ def audit_chunk_cap(z, report, files_verified):
     solo = {}
     solo_outputs = {}
     coalesced_events = {}
+    mismatched_outputs = {}
     normalized_commands = []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -307,12 +336,21 @@ def audit_chunk_cap(z, report, files_verified):
         recalculated = dict(**compare_arms(root, timings), diagnostics=diagnostics)
         if policy:
             recalculated['pure_prefill'] = solo
+            for arm in ('B', 'A2'):
+                differences = []
+                for index in range(count):
+                    member = f'trial-{index}.json'
+                    a = json.loads((root / 'A1' / member).read_bytes())
+                    b = json.loads((root / arm / member).read_bytes())
+                    differences.extend(output_differences(a, b, index))
+                mismatched_outputs[arm] = differences
     require(recalculated == chunk, 'Chunk comparison summary differs')
     audited = dict(status='PASS', files_verified=files_verified, smoke=report['smoke'],
                    chunk_kernel_times=kernel_times, **recalculated)
     if policy:
         audited['kv_policy'] = policy
         audited['coalesced_timing_events'] = coalesced_events
+        audited['output_mismatches_vs_a1'] = mismatched_outputs
         audited['solo_output_matches_vs_a1'] = {
             arm: sum(a == b for a, b in zip(solo_outputs['A1'], outputs, strict=True))
             for arm, outputs in solo_outputs.items() if arm != 'A1'
