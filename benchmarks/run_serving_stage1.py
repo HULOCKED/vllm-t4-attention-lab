@@ -187,7 +187,7 @@ def serving(directory, port, command, python_overlay=None):
             stop_server(process)
 
 
-def run_chunk_comparison(directory, first_port, count, overlay=None):
+def run_chunk_comparison(directory, first_port, count, overlay=None, long_count=1):
     timings = {}
     diagnostics = {}
     pure_prefill = {}
@@ -202,7 +202,7 @@ def run_chunk_comparison(directory, first_port, count, overlay=None):
         save_json(trial_dir / 'command.json', command)
         print('CHUNK_ARM_START', arm, cap, flush=True)
         with serving(trial_dir, port, command, candidate):
-            timings[arm] = observe_arm(port, count, trial_dir, save_json, allow_coalesced=bool(overlay))
+            timings[arm] = observe_arm(port, count, trial_dir, save_json, bool(overlay), long_count=long_count)
             save_json(trial_dir / 'timing.json', timings[arm])
             if overlay:
                 run('prefill_c1', 2, 20261121, port, 'warm-lone-prefill')
@@ -212,7 +212,8 @@ def run_chunk_comparison(directory, first_port, count, overlay=None):
 
             def execute():
                 save_json(trial_dir / 'profile.json',
-                          run_trial(port, 20261120, 'profile-chunk', True, allow_coalesced=bool(overlay)))
+                          run_trial(port, 20261120, 'profile-chunk', True,
+                                    allow_coalesced=bool(overlay), long_count=long_count))
 
             traces = capture(port, trial_dir / 'trace', execute)
             trial = json.loads((trial_dir / 'profile.json').read_text(encoding='utf-8'))
@@ -224,6 +225,8 @@ def run_chunk_comparison(directory, first_port, count, overlay=None):
     result = compare_arms(directory, timings)
     if overlay:
         result['pure_prefill'] = pure_prefill
+    if long_count > 1:
+        result['long_requests_per_wave'] = long_count
     print('CHUNK_RESULT', json.dumps(result), flush=True)
     return dict(**result, diagnostics=diagnostics)
 
@@ -264,10 +267,13 @@ def main():
     mode.add_argument('--compare-chunk-cap', action='store_true', help='Run the 0 / 512 / 0 cap comparison.')
     mode.add_argument('--compare-kv-prefill', action='store_true', help='Compare static 512 with prefix-aware policy.')
     mode.add_argument('--diagnose-decode-drift', action='store_true', help='Replay a static baseline token difference.')
+    parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
+    if args.prefill_concurrency > 1 and not args.compare_kv_prefill:
+        parser.error('--prefill-concurrency 2 requires --compare-kv-prefill')
     prefix = 'stage1'
     if args.compare_kv_prefill:
-        prefix = 'kv_prefill'
+        prefix = 'kv_prefill_c2' if args.prefill_concurrency == 2 else 'kv_prefill'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -326,7 +332,8 @@ def main():
                     overlay, patch, sha = prepare_overlay(scheduler, Path(temporary))
                     (directory / 'kv_prefill.patch').write_text(patch, encoding='utf-8')
                     report['kv_policy'] = dict(base_sha256=PINNED_SCHEDULER_SHA256, patched_sha256=sha)
-                    report['chunk_cap'] = run_chunk_comparison(directory, args.port, count, overlay)
+                    report['chunk_cap'] = run_chunk_comparison(directory, args.port, count, overlay,
+                                                              long_count=args.prefill_concurrency)
                 if digest(scheduler.read_bytes()) != PINNED_SCHEDULER_SHA256:
                     raise RuntimeError('Installed Scheduler changed during comparison')
             else:

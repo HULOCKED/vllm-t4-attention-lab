@@ -15,7 +15,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
-from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace
+from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace, long_requests
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, patch_scheduler
@@ -232,21 +232,24 @@ def summarize_chunk_kernels(alignment, trial, trace):
                 attention_launches += kernel['name'] == 'kernel_unified_attention'
         attention_ms = totals['kernel_unified_attention']
         query = chunk['context_tokens']
-        result.append(dict(prefill_tokens=query, prior_prefill_tokens=prefix,
-                           ideal_causal_pairs=query * prefix + query * (query + 1) // 2,
+        multi = 'context_requests' in chunk
+        result.append(dict(prefill_tokens=query, prior_prefill_tokens=None if multi else prefix,
+                           ideal_causal_pairs=None if multi else query * prefix + query * (query + 1) // 2,
                            gpu_step_span_ms=round((end_us - start_us) / 1000, 6),
                            attention_kernel_sum_ms=round(attention_ms, 6),
                            other_kernel_sum_ms=round(totals.total() - attention_ms, 6),
                            attention_launches=attention_launches,
                            top_kernels_ms=[(name, round(ms, 6)) for name, ms in totals.most_common(5)]))
+        if multi:
+            result[-1]['context_requests'] = chunk['context_requests']
         prefix += query
     return result
 
 
 def output_differences(baseline, trial, trial_index):
     result = []
-    base_rows = [*baseline['requests'], baseline['injected']]
-    trial_rows = [*trial['requests'], trial['injected']]
+    base_rows = [*baseline['requests'], *long_requests(baseline)]
+    trial_rows = [*trial['requests'], *long_requests(trial)]
     for a, b in zip(base_rows, trial_rows, strict=True):
         mismatches = [(i, left, right) for i, (left, right) in
                       enumerate(zip(a['output_token_ids'], b['output_token_ids'], strict=True), 1)
@@ -274,6 +277,8 @@ def output_differences(baseline, trial, trial_index):
 def audit_chunk_cap(z, report, files_verified):
     chunk = report['chunk_cap']
     count = 1 if report['smoke'] else 8
+    long_count = chunk.get('long_requests_per_wave', 1)
+    require(long_count in (1, 2), 'Unsupported number of injected requests')
     require(count == chunk['trials_per_arm'], 'Incorrect trial count')
     upstream_scheduler = z.read('upstream_scheduler.py')
     require(b'long_prefill_token_threshold' in upstream_scheduler, 'Missing Scheduler source')
@@ -289,6 +294,7 @@ def audit_chunk_cap(z, report, files_verified):
     solo_outputs = {}
     coalesced_events = {}
     mismatched_outputs = {}
+    send_skew = {}
     normalized_commands = []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -320,6 +326,18 @@ def audit_chunk_cap(z, report, files_verified):
             trials = [json.loads((root / arm / f'trial-{index}.json').read_bytes()) for index in range(count)]
             require([t['seed'] for t in trials] == list(range(TRIAL_SEED, TRIAL_SEED + count)),
                     f'{arm}: seed drift')
+            if long_count > 1:
+                skew = []
+                for t in trials:
+                    longs = long_requests(t)
+                    prompts = make_requests('prefill_c1', long_count, t['seed'] ^ 0x271A)
+                    require(len(longs) == long_count and
+                            all(r['prompt'] == e['prompt'] and len(r['output_token_ids']) == 1
+                                for r, e in zip(longs, prompts, strict=True)), f'{arm}: long workload drift')
+                    posted = [r['started_ms'] for r in longs]
+                    require(min(posted) == t['anchor_ms'], f'{arm}: injection anchor differs')
+                    skew.append(max(posted) - min(posted))
+                send_skew[arm] = dict(p50_ms=statistics.median(skew), max_ms=max(skew))
             timings[arm] = [trial_metrics(t) for t in trials]
             if policy:
                 coalesced_events[arm] = sum(chunk['tokens'] > 1 for trial in trials
@@ -335,6 +353,8 @@ def audit_chunk_cap(z, report, files_verified):
             kernel_times[arm] = summarize_chunk_kernels(actual, trial, read_json(trace_bytes))
         require(all(cmd == normalized_commands[0] for cmd in normalized_commands), 'Server commands drifted')
         recalculated = dict(**compare_arms(root, timings), diagnostics=diagnostics)
+        if long_count > 1:
+            recalculated['long_requests_per_wave'] = long_count
         if policy:
             recalculated['pure_prefill'] = solo
             for arm in ('B', 'A2'):
@@ -348,6 +368,8 @@ def audit_chunk_cap(z, report, files_verified):
     require(recalculated == chunk, 'Chunk comparison summary differs')
     audited = dict(status='PASS', files_verified=files_verified, smoke=report['smoke'],
                    chunk_kernel_times=kernel_times, **recalculated)
+    if long_count > 1:
+        audited['long_request_send_skew'] = send_skew
     if policy:
         audited['kv_policy'] = policy
         audited['coalesced_timing_events'] = coalesced_events

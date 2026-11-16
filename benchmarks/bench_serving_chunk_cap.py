@@ -3,7 +3,7 @@
 import json
 import statistics
 
-from bench_serving_injection import LONG_TOKENS, align_trace, run_trial
+from bench_serving_injection import LONG_TOKENS, align_trace, long_requests, run_trial
 
 ARMS = (('A1', 0), ('B', 512), ('A2', 0))
 TRIAL_SEED = 20261116
@@ -11,15 +11,18 @@ TRIAL_SEED = 20261116
 
 def trial_metrics(trial):
     shorts = trial['requests']
-    long = trial['injected']
-    rows = [*shorts, long]
+    longs = long_requests(trial)
+    rows = [*shorts, *longs]
     finish = max(row['started_ms'] + row['e2e_ms'] for row in rows)
     output_tokens = sum(len(row['output_token_ids']) for row in rows)
-    return dict(short_max_gap_ms=statistics.median(w['max_gap_ms'] for w in trial['windows']),
+    result = dict(short_max_gap_ms=statistics.median(w['max_gap_ms'] for w in trial['windows']),
                 short_tpot_ms=statistics.median((r['chunks'][-1]['ms'] - r['chunks'][0]['ms']) /
                                                 (len(r['output_token_ids']) - 1) for r in shorts),
-                long_ttft_ms=long['chunks'][0]['ms'],
+                long_ttft_ms=statistics.median(r['chunks'][0]['ms'] for r in longs),
                 wave_output_tokens_per_s=1000 * output_tokens / finish)
+    if len(longs) > 1:
+        result['long_max_ttft_ms'] = max(r['chunks'][0]['ms'] for r in longs)
+    return result
 
 
 def chunk_alignment(trial, trace, cap):
@@ -28,21 +31,22 @@ def chunk_alignment(trial, trace, cap):
                      step['start_ms'] >= alignment['injected_send_ms'] - 2 and
                      step['end_ms'] <= alignment['injected_first_token_ms'] + 2),
                     key=lambda step: step['start_ms'])
-    sizes = [step['context_tokens'] for step in chunks]
-    verified = (alignment['clock_ok'] and sum(sizes) == LONG_TOKENS and
-                max(sizes, default=0) <= (cap or LONG_TOKENS) and
+    count = len(long_requests(trial))
+    verified = (alignment['clock_ok'] and sum(step['context_tokens'] for step in chunks) == LONG_TOKENS * count and
+                all(step['context_tokens'] <= (cap or LONG_TOKENS) * step.get('context_requests', 1)
+                    for step in chunks) and
                 any(step['decode_tokens'] > 0 for step in chunks))
     return dict(status='aligned' if verified else 'inconclusive', clock_ok=alignment['clock_ok'],
                 injection_window_ms=[alignment['injected_send_ms'], alignment['injected_first_token_ms']],
                 chunks=chunks)
 
 
-def observe_arm(port, trials, directory, save_json, allow_coalesced=False):
+def observe_arm(port, trials, directory, save_json, allow_coalesced=False, long_count=1):
     for index in range(2):
-        run_trial(port, TRIAL_SEED - 2 + index, f'warm-chunk-{index}', True, allow_coalesced)
+        run_trial(port, TRIAL_SEED - 2 + index, f'warm-chunk-{index}', True, allow_coalesced, long_count)
     timings = []
     for index in range(trials):
-        row = run_trial(port, TRIAL_SEED + index, f'chunk-{index}', True, allow_coalesced)
+        row = run_trial(port, TRIAL_SEED + index, f'chunk-{index}', True, allow_coalesced, long_count)
         save_json(directory / f'trial-{index}.json', row)
         timings.append(trial_metrics(row))
     return timings
@@ -67,9 +71,9 @@ def compare_arms(directory, timings):
                 if a['prompt'] != b['prompt']:
                     raise RuntimeError('Short request workload drifted across arms')
                 counts['short'] += a['output_token_ids'] == b['output_token_ids']
-            a, b = baseline['injected'], other['injected']
-            if a['prompt'] != b['prompt']:
-                raise RuntimeError('Long request workload drifted across arms')
-            counts['long'] += a['output_token_ids'] == b['output_token_ids']
+            for a, b in zip(long_requests(baseline), long_requests(other), strict=True):
+                if a['prompt'] != b['prompt']:
+                    raise RuntimeError('Long request workload drifted across arms')
+                counts['long'] += a['output_token_ids'] == b['output_token_ids']
     return dict(trials_per_arm=len(timings['A1']), medians=rows, matched_delta_b_minus_a=lower,
                 exact_token_matches_vs_a1=matching)

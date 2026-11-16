@@ -8,7 +8,7 @@ from itertools import accumulate
 import random
 import re
 import statistics
-from threading import Condition
+from threading import Barrier, Condition
 import time
 
 from bench_serving_stream import make_requests, send_request
@@ -26,9 +26,16 @@ def clock_sample():
     return (before + after) // 2, epoch, after - before
 
 
-def run_trial(port, seed, tag, inject, allow_coalesced=False):
+def long_requests(trial):
+    if trial['injected'] is None:
+        return []
+    return [trial['injected'], *trial.get('additional_injected', ())]
+
+
+def run_trial(port, seed, tag, inject, allow_coalesced=False, long_count=1):
     shorts = make_requests('decode_c4', 3, seed)
-    long = dict(make_requests('prefill_c1', 1, seed ^ 0x271A)[0], index=3)
+    longs = [dict(request, index=3 + i)
+             for i, request in enumerate(make_requests('prefill_c1', long_count, seed ^ 0x271A))]
     origin, epoch, uncertainty = clock_sample()
     condition = Condition()
     counts = [0] * len(shorts)
@@ -50,7 +57,7 @@ def run_trial(port, seed, tag, inject, allow_coalesced=False):
                 ended.add(index)
                 condition.notify_all()
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=3 + (long_count if long_count > 1 else 0)) as pool:
         futures = [pool.submit(run_short, request) for request in shorts]
         with condition:
             ready = condition.wait_for(lambda: ended or min(counts) >= GATE_TOKENS, timeout=60)
@@ -60,8 +67,18 @@ def run_trial(port, seed, tag, inject, allow_coalesced=False):
                         future.result()
                 raise RuntimeError(f'{tag}: could not reach Decode gate with three live streams')
             gate_ms = (time.perf_counter_ns() - origin) / 1e6
-        injected = send_request(long, port, tag, origin) if inject else None
-        anchor = injected['started_ms'] if injected else gate_ms
+        injected = []
+        if inject and long_count == 1:
+            injected.append(send_request(longs[0], port, tag, origin))
+        elif inject:
+            barrier = Barrier(long_count, timeout=10)
+
+            def send_long(request):
+                barrier.wait()
+                return send_request(request, port, tag, origin)
+
+            injected = list(pool.map(send_long, longs))
+        anchor = min((r['started_ms'] for r in injected), default=gate_ms)
         rows = [future.result() for future in futures]
 
     windows = []
@@ -81,10 +98,13 @@ def run_trial(port, seed, tag, inject, allow_coalesced=False):
                             max_gap_ms=times[largest+1] - times[largest],
                             gap_start_ms=times[largest], gap_end_ms=times[largest+1]))
     end, end_epoch, end_uncertainty = clock_sample()
-    return dict(seed=seed, gate_ms=gate_ms, anchor_ms=anchor, requests=rows, injected=injected,
+    result = dict(seed=seed, gate_ms=gate_ms, anchor_ms=anchor, requests=rows, injected=injected[0] if injected else None,
                 windows=windows, epoch_origin_ns=epoch,
                 clock_drift_ns=(end_epoch - end) - (epoch - origin),
                 clock_sample_width_ns=max(uncertainty, end_uncertainty))
+    if long_count > 1:
+        result['additional_injected'] = injected[1:]
+    return result
 
 
 def align_trace(trial, path):
@@ -92,9 +112,9 @@ def align_trace(trial, path):
         trace = json.load(reader)
     origin = trial['epoch_origin_ns']
     offset = trace['baseTimeNanoseconds'] - origin
-    long = trial['injected']
-    start = long['started_ms']
-    finish = start + long['chunks'][0]['ms']
+    longs = long_requests(trial)
+    start = min(r['started_ms'] for r in longs)
+    finish = max(r['started_ms'] + r['chunks'][0]['ms'] for r in longs)
     steps = []
     for event in trace['traceEvents']:
         category = event.get('cat')
@@ -106,11 +126,14 @@ def align_trace(trial, path):
         t = (offset + event['ts'] * 1000) / 1e6  # Kineto timestamps are in microseconds.
         stop = t + event['dur'] / 1000
         if stop > start - 2 and t < finish + 2:
-            steps.append(dict(name=label[0], start_ms=t, end_ms=stop,
+            step = dict(name=label[0], start_ms=t, end_ms=stop,
                               context_tokens=int(label[2]), decode_tokens=int(label[4]),
                               largest_gap_overlap_ms=[max(0, min(stop, w['gap_end_ms']) -
                                                           max(t, w['gap_start_ms']))
-                                                      for w in trial['windows']]))
+                                                      for w in trial['windows']])
+            if len(longs) > 1:
+                step['context_requests'] = int(label[1])
+            steps.append(step)
     clock_ok = abs(trial['clock_drift_ns']) < 1_000_000 and trial['clock_sample_width_ns'] < 1_000_000
     long_steps = [step for step in steps if step['context_tokens'] == LONG_TOKENS and
                   step['start_ms'] >= start - 2 and step['end_ms'] <= finish + 2]

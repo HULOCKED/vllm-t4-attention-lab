@@ -15,7 +15,7 @@ FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stre
 
 
 def build(smoke, inject_probe=False, compare_chunk_cap=False, compare_kv_prefill=False,
-          diagnose_decode_drift=False):
+          diagnose_decode_drift=False, prefill_concurrency=1):
     bundle = {}
     for name in FILES:
         data = (ROOT / name).read_bytes()
@@ -52,7 +52,8 @@ if {inject_probe!r}:
 if {compare_chunk_cap!r}:
     command.extend(['--compare-chunk-cap', '--port', '8017'])
 if {compare_kv_prefill!r}:
-    command.extend(['--compare-kv-prefill', '--port', '8021'])
+    command.extend(['--compare-kv-prefill', '--port', '8026' if {prefill_concurrency} == 2 else '8021',
+                    '--prefill-concurrency', '{prefill_concurrency}'])
 if {diagnose_decode_drift!r}:
     command.extend(['--diagnose-decode-drift', '--port', '8025'])
 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
@@ -84,10 +85,13 @@ if __name__ == '__main__':
     mode.add_argument('--compare-chunk-cap', action='store_true')
     mode.add_argument('--compare-kv-prefill', action='store_true')
     mode.add_argument('--diagnose-decode-drift', action='store_true')
+    parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.prefill_concurrency > 1 and not args.compare_kv_prefill:
+        parser.error('--prefill-concurrency 2 requires --compare-kv-prefill')
     code = build(args.smoke, args.inject_probe, args.compare_chunk_cap, args.compare_kv_prefill,
-                 args.diagnose_decode_drift)
+                 args.diagnose_decode_drift, args.prefill_concurrency)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(code, encoding='utf-8')
