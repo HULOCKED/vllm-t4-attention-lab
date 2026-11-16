@@ -156,6 +156,8 @@ python benchmarks/run_serving_stage1.py --compare-kv-prefill --prefill-concurren
 
 ## 两条长 Prefill 共享批次工作量
 
+首次真机实验见 [T4 批次共享预算结果](../results/t4_kv_shared_prefill_20261116.md)。
+
 沿用双长负载。A1 和 A2 仍用已经测过的每请求前缀感知策略，B 在其上增加批次预算。三段都使用独立 overlay，证据包校验两份补丁的哈希并从服务日志核对实际加载路径。
 
 B 用 `q × p + q × (q + 1) / 2 + 128 × q` 作为单请求工作量代理，分别反映因果 Attention 对数和随新增 token 增长的其他计算。800,000 是首轮共享预算，128 是启发式权重，单位为模型中的工作量分数。已有 Decode 且估计有多条 Prefill 时，将剩余预算按尚未入批的候选数分摊。原版 Scheduler 成功分配并记录调度 token 后才扣减，若本步发生优先级抢占则返还对应扣减。运行与等待分支使用各自的已计算 token 数。Decode 继续使用原有 token 与 KV 分配路径。
