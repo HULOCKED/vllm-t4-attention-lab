@@ -10,11 +10,13 @@ from pathlib import Path
 import statistics
 import re
 import sys
+from tempfile import TemporaryDirectory
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace
+from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
 
@@ -209,6 +211,43 @@ def audit_injection(z, report, files_verified):
     return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], observed=observed, **probe)
 
 
+def audit_chunk_cap(z, report, files_verified):
+    chunk = report['chunk_cap']
+    count = 1 if report['smoke'] else 8
+    require(count == chunk['trials_per_arm'], 'Incorrect trial count')
+    require(b'long_prefill_token_threshold' in z.read('upstream_scheduler.py'), 'Missing Scheduler source')
+    timings = {}
+    diagnostics = {}
+    normalized_commands = []
+    with TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        for arm, cap in ARMS:
+            command = json.loads(z.read(f'{arm}/command.json'))
+            require(command[command.index('--long-prefill-token-threshold') + 1] == str(cap),
+                    f'{arm}: wrong cap')
+            for flag in ('--long-prefill-token-threshold', '--port', '--profiler-config'):
+                command[command.index(flag) + 1] = '<arm-specific>'
+            normalized_commands.append(command)
+            (root / arm).mkdir()
+            for index in range(count):
+                name = f'{arm}/trial-{index}.json'
+                (root / name).write_bytes(z.read(name))
+            trials = [json.loads((root / arm / f'trial-{index}.json').read_bytes()) for index in range(count)]
+            require([t['seed'] for t in trials] == list(range(TRIAL_SEED, TRIAL_SEED + count)),
+                    f'{arm}: seed drift')
+            timings[arm] = [trial_metrics(t) for t in trials]
+            require(timings[arm] == json.loads(z.read(f'{arm}/timing.json')), f'{arm}: timing differs')
+            stored = json.loads(z.read(f'{arm}/alignment.json'))
+            trace = next(p for p in stored['files'] if p.startswith(f'{arm}/trace/rank0.'))
+            actual = chunk_alignment(json.loads(z.read(f'{arm}/profile.json')), io.BytesIO(z.read(trace)), cap)
+            diagnostics[arm] = dict(files=stored['files'], **actual)
+            require(diagnostics[arm] == stored, f'{arm}: trace alignment differs')
+        require(all(cmd == normalized_commands[0] for cmd in normalized_commands), 'Server commands drifted')
+        recalculated = dict(**compare_arms(root, timings), diagnostics=diagnostics)
+    require(recalculated == chunk, 'Chunk comparison summary differs')
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **recalculated)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -220,6 +259,8 @@ def audit(archive):
         require(report['status'] == 'PASS', 'Capture did not finish successfully')
         require(report['commit'] == COMMIT and report['baseline_source_sha256'] == BASE_SOURCE_SHA256,
                 'Source is not the recorded baseline')
+        if 'chunk_cap' in report:
+            return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:
             return audit_injection(z, report, len(manifest))
         repetitions, count = (1, 4) if report['smoke'] else (3, 16)

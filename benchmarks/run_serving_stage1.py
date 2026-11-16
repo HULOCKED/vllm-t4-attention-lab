@@ -1,6 +1,7 @@
 """Run the unpatched T4 streaming baseline and separate diagnostic captures."""
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 from http.client import HTTPConnection
@@ -19,6 +20,7 @@ import zipfile
 
 from bench_serving_stream import MODEL, REVISION, WORKLOADS, run
 from bench_serving_injection import align_trace, paired_trials, run_trial
+from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
 BASE_SOURCE_SHA256 = 'c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da'
@@ -135,23 +137,93 @@ def run_injection_probe(port, directory, trace_root, smoke):
     return result
 
 
+def serving_command(directory, port, cap=None):
+    config = dict(profiler='torch', torch_profiler_dir=str(directory / 'trace'),
+                  torch_profiler_record_shapes=False, torch_profiler_with_stack=False,
+                  torch_profiler_use_gzip=True, ignore_frontend=False)
+    command = [str(Path(sys.executable).parent / 'vllm'), 'serve', MODEL,
+               '--revision', REVISION, '--tokenizer-revision', REVISION, '--dtype', 'half',
+               '--host', '127.0.0.1', '--port', str(port), '--max-model-len', '2048',
+               '--max-num-seqs', '8', '--max-num-batched-tokens', '2048', '--block-size', '16',
+               '--enable-chunked-prefill', '--no-enable-prefix-caching', '--seed', '0',
+               '--gpu-memory-utilization', '0.8', '--attention-backend', 'TRITON_ATTN',
+               '--generation-config', 'vllm', '--profiler-config', json.dumps(config)]
+    if cap is not None:
+        command.extend(['--long-prefill-token-threshold', str(cap)])
+    return command
+
+
+@contextmanager
+def serving(directory, port, command):
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', port))
+    (directory / 'trace').mkdir()
+    server_log = directory / 'server.log'
+    with server_log.open('w', encoding='utf-8') as log:
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
+                                   stdin=subprocess.DEVNULL, start_new_session=True,
+                                   env={**os.environ, 'VLLM_LOGGING_LEVEL': 'INFO'})
+        try:
+            wait_ready(process, port)
+            if 'Using AttentionBackendEnum.TRITON_ATTN backend.' not in server_log.read_text(encoding='utf-8', errors='replace'):
+                raise RuntimeError('Server log did not confirm TRITON_ATTN')
+            print('STAGE1_SERVER_READY', flush=True)
+            yield
+        except BaseException:
+            print('\n'.join(server_log.read_text(encoding='utf-8', errors='replace').splitlines()[-22:]), flush=True)
+            raise
+        finally:
+            stop_server(process)
+
+
+def run_chunk_comparison(directory, first_port, count):
+    timings = {}
+    diagnostics = {}
+    for index, (arm, cap) in enumerate(ARMS):
+        trial_dir = directory / arm
+        trial_dir.mkdir()
+        port = first_port + index
+        command = serving_command(trial_dir, port, cap)
+        save_json(trial_dir / 'command.json', command)
+        print('CHUNK_ARM_START', arm, cap, flush=True)
+        with serving(trial_dir, port, command):
+            timings[arm] = observe_arm(port, count, trial_dir, save_json)
+            save_json(trial_dir / 'timing.json', timings[arm])
+
+            def execute():
+                save_json(trial_dir / 'profile.json', run_trial(port, 20261120, 'profile-chunk', True))
+
+            traces = capture(port, trial_dir / 'trace', execute)
+            trial = json.loads((trial_dir / 'profile.json').read_text(encoding='utf-8'))
+            rank0 = next(p for p in traces if p.name.startswith('rank0.'))
+            alignment = chunk_alignment(trial, rank0, cap)
+            diagnostics[arm] = dict(files=[p.relative_to(directory).as_posix() for p in traces], **alignment)
+            save_json(trial_dir / 'alignment.json', diagnostics[arm])
+            print('CHUNK_TRACE', arm, json.dumps(diagnostics[arm]), flush=True)
+    result = compare_arms(directory, timings)
+    print('CHUNK_RESULT', json.dumps(result), flush=True)
+    return dict(**result, diagnostics=diagnostics)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
     parser.add_argument('--port', type=int, default=8015)
     parser.add_argument('--smoke', action='store_true', help='Short end-to-end smoke, excluded from formal baseline.')
-    parser.add_argument('--inject-probe', action='store_true', help='Probe a long request arriving during live Decode.')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--inject-probe', action='store_true', help='Probe a long request arriving during live Decode.')
+    mode.add_argument('--compare-chunk-cap', action='store_true', help='Run the 0 / 512 / 0 cap comparison.')
     args = parser.parse_args()
-    prefix = 'injection' if args.inject_probe else 'stage1'
+    prefix = 'chunk_cap' if args.compare_chunk_cap else 'injection' if args.inject_probe else 'stage1'
     directory = args.output_root.resolve() / datetime.now(timezone.utc).strftime(f'{prefix}_%Y%m%d_%H%M%S_%f_utc')
     directory.mkdir(parents=True)
     for source_file in (Path(__file__), Path(__file__).with_name('bench_serving_stream.py'),
-                        Path(__file__).with_name('bench_serving_injection.py')):
+                        Path(__file__).with_name('bench_serving_injection.py'),
+                        Path(__file__).with_name('bench_serving_chunk_cap.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
     report = dict(status='RUNNING', model=MODEL, revision=REVISION, commit=COMMIT,
                   smoke=args.smoke, benchmark_cases=[], profile_cases={})
     source = None
-    process = None
 
     def interrupt(signum, frame):
         raise KeyboardInterrupt(f'Received signal {signum}')
@@ -176,30 +248,19 @@ def main():
             raise RuntimeError('Baseline requires the upstream, unmodified Attention source')
         save_json(directory / 'dependencies.json', sorted((d.metadata['Name'], d.version)
                   for d in distributions() if d.metadata['Name']))
-        with socket.socket() as sock:
-            sock.bind(('127.0.0.1', args.port))
+        if args.compare_chunk_cap:
+            scheduler = Path(installed.locate_file('vllm/v1/core/sched/scheduler.py'))
+            scheduler_source = scheduler.read_text(encoding='utf-8')
+            if 'long_prefill_token_threshold' not in scheduler_source:
+                raise RuntimeError('Pinned wheel Scheduler does not expose the planned cap')
+            (directory / 'upstream_scheduler.py').write_bytes(scheduler.read_bytes())
+            report['chunk_cap'] = run_chunk_comparison(directory, args.port, 1 if args.smoke else 8)
+            report['status'] = 'PASS'
+            return
         trace_root = directory / 'trace'
-        trace_root.mkdir()
-        config = dict(profiler='torch', torch_profiler_dir=str(trace_root),
-                      torch_profiler_record_shapes=False, torch_profiler_with_stack=False,
-                      torch_profiler_use_gzip=True, ignore_frontend=False)
-        command = [str(Path(sys.executable).parent / 'vllm'), 'serve', MODEL,
-                   '--revision', REVISION, '--tokenizer-revision', REVISION, '--dtype', 'half',
-                   '--host', '127.0.0.1', '--port', str(args.port), '--max-model-len', '2048',
-                   '--max-num-seqs', '8', '--max-num-batched-tokens', '2048', '--block-size', '16',
-                   '--enable-chunked-prefill', '--no-enable-prefix-caching', '--seed', '0',
-                   '--gpu-memory-utilization', '0.8', '--attention-backend', 'TRITON_ATTN',
-                   '--generation-config', 'vllm', '--profiler-config', json.dumps(config)]
+        command = serving_command(directory, args.port)
         report['command'] = command
-        server_log = directory / 'server.log'
-        with server_log.open('w', encoding='utf-8') as log:
-            process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, start_new_session=True,
-                                       env={**os.environ, 'VLLM_LOGGING_LEVEL': 'INFO'})
-            wait_ready(process, args.port)
-            if 'Using AttentionBackendEnum.TRITON_ATTN backend.' not in server_log.read_text(encoding='utf-8', errors='replace'):
-                raise RuntimeError('Server log did not confirm TRITON_ATTN')
-            print('STAGE1_SERVER_READY', flush=True)
+        with serving(directory, args.port, command):
             if args.inject_probe:
                 report['injection_probe'] = run_injection_probe(args.port, directory, trace_root, args.smoke)
                 report['status'] = 'PASS'
@@ -230,13 +291,9 @@ def main():
     except BaseException:
         report['status'] = 'FAIL'
         report['error'] = traceback.format_exc()
-        if (directory / 'server.log').exists():
-            print('\n'.join((directory / 'server.log').read_text(encoding='utf-8', errors='replace').splitlines()[-22:]), flush=True)
         raise
     finally:
         try:
-            if process is not None:
-                stop_server(process)
             report['baseline_source_sha256'] = digest(source.read_bytes()) if source else None
             if report['status'] == 'PASS' and report['baseline_source_sha256'] != BASE_SOURCE_SHA256:
                 raise RuntimeError('Baseline source changed during capture')

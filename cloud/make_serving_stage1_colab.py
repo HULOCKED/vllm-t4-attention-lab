@@ -9,10 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stream.py',
-         'benchmarks/bench_serving_injection.py', 'benchmarks/run_serving_stage1.py')
+         'benchmarks/bench_serving_injection.py', 'benchmarks/bench_serving_chunk_cap.py',
+         'benchmarks/run_serving_stage1.py')
 
 
-def build(smoke, inject_probe=False):
+def build(smoke, inject_probe=False, compare_chunk_cap=False):
     bundle = {}
     for name in FILES:
         data = (ROOT / name).read_bytes()
@@ -46,6 +47,8 @@ if {smoke!r}:
     command.append('--smoke')
 if {inject_probe!r}:
     command.extend(['--inject-probe', '--port', '8016'])
+if {compare_chunk_cap!r}:
+    command.extend(['--compare-chunk-cap', '--port', '8017'])
 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 try:
     for line in process.stdout:
@@ -70,10 +73,12 @@ if code:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--smoke', action='store_true')
-    parser.add_argument('--inject-probe', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--inject-probe', action='store_true')
+    mode.add_argument('--compare-chunk-cap', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    code = build(args.smoke, args.inject_probe)
+    code = build(args.smoke, args.inject_probe, args.compare_chunk_cap)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(code, encoding='utf-8')

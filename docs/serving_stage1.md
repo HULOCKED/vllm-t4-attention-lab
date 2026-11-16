@@ -92,3 +92,14 @@ T4 配对实验与 GPU 对齐结果见 [2026-11-16 注入实验报告](../result
 python cloud/make_serving_stage1_colab.py --inject-probe --output dist/serving_middecode_colab.py
 python benchmarks/run_serving_stage1.py --inject-probe --port 8016 --output-root dist/injection
 ```
+
+## 固定长 Prefill 上限对照
+
+在同一运行时按 A1（上限 0）→ B（512）→ A2（0）重启服务。三个阶段均保留 2048 的全批次 token 预算、Chunked Prefill 开启和 Prefix Caching 关闭，只改 `--long-prefill-token-threshold`。512 是首次对照取值，1536-token 注入请求理论上分成 3 块，用 trace 验证实际执行。运行器会把固定 wheel 里实装的 Scheduler 源码收进证据包。 [vLLM Scheduler 实现](https://github.com/vllm-project/vllm/blob/main/vllm/v1/core/sched/scheduler.py)
+
+每阶段预热两次，然后重放相同的八组请求，单独采一次注入 trace。比较四个量：三条短流最大出 token 间隔的中位数、短流 TPOT 中位数、长流 TTFT，以及整波请求的输出 token 吞吐。吞吐用 193 个输出 token 除以整波耗时，衡量这一固定波次。计算 B 与两个 A 的匹配差，并核对逐 token 输出和 A1/A2 漂移。下方 Colab 命令生成完整运行文件。
+
+```bash
+python cloud/make_serving_stage1_colab.py --compare-chunk-cap --output dist/serving_chunk_cap_colab.py
+python benchmarks/run_serving_stage1.py --compare-chunk-cap --port 8017 --output-root dist/chunk_cap
+```
