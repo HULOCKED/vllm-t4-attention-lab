@@ -1,0 +1,253 @@
+{
+  "status": "PASS",
+  "files_verified": 37,
+  "smoke": false,
+  "arms": {
+    "A1": {
+      "mode": "FULL_AND_PIECEWISE",
+      "traces": [
+        "A1/trace/f45e6251c295_23601.async_llm.1794904089364435870.pt.trace.json.gz",
+        "A1/trace/rank0.1794904089596245926.pt.trace.json.gz"
+      ],
+      "timing": {
+        "requests": 12,
+        "duration_ms": 4654.695226,
+        "req_s": 2.578042045152797,
+        "output_tok_s": 164.994690889779,
+        "ttft_ms": {
+          "p50": 34.490406,
+          "p95": 40.53457734999999
+        },
+        "tpot_ms": {
+          "p50": 5.591804031746031,
+          "p95": 5.608105585714286
+        },
+        "stream_gap_ms": {
+          "p50": 5.64068750000002,
+          "p95": 7.022659499999989
+        },
+        "e2e_ms": {
+          "p50": 386.512885,
+          "p95": 393.3932264
+        },
+        "multi_token_chunks": 0
+      },
+      "decode_steps": 63,
+      "graph_replay_steps": 63,
+      "per_step": {
+        "span_us": {
+          "p50": 4414.253,
+          "p95": 4452.523
+        },
+        "gap_us": {
+          "p50": 173.8603515625,
+          "p95": 180.6240234375
+        },
+        "kernels": {
+          "p50": 297,
+          "p95": 297.9
+        },
+        "graph_kernels": {
+          "p50": 290,
+          "p95": 290.0
+        },
+        "graph_launch_host_us": {
+          "p50": 537.224,
+          "p95": 833.1523
+        },
+        "graph_launch_to_first_us": {
+          "p50": 3414.81005859375,
+          "p95": 3695.795166015625
+        },
+        "gap_before_graph_submit_us": {
+          "p50": 0,
+          "p95": 0.0
+        },
+        "gap_graph_submit_to_first_us": {
+          "p50": 24.544921875,
+          "p95": 27.955029296875
+        },
+        "gap_between_graph_kernels_us": {
+          "p50": 148.48583984375,
+          "p95": 154.135693359375
+        },
+        "gap_after_graph_us": {
+          "p50": 0.0009765625,
+          "p95": 0.00146484375
+        }
+      },
+      "sums": {
+        "span_us": 277304.159,
+        "gap_us": 12204.95263671875,
+        "kernels": 18715,
+        "graph_kernels": 18270,
+        "graph_launch_host_us": 38634.895000000004,
+        "graph_launch_to_first_us": 197851.029296875,
+        "gap_before_graph_submit_us": 1444.8798828125,
+        "gap_graph_submit_to_first_us": 1559.85107421875,
+        "gap_between_graph_kernels_us": 9200.1591796875,
+        "gap_after_graph_us": 0.0625
+      },
+      "between_decode_steps_gap_us": 632.0947265625
+    },
+    "B": {
+      "mode": "NONE",
+      "traces": [
+        "B/trace/f45e6251c295_24053.async_llm.1794904221399295927.pt.trace.json.gz",
+        "B/trace/rank0.1794904221991897078.pt.trace.json.gz"
+      ],
+      "timing": {
+        "requests": 12,
+        "duration_ms": 21379.12963,
+        "req_s": 0.5612950670901564,
+        "output_tok_s": 35.92288429377001,
+        "ttft_ms": {
+          "p50": 57.413099,
+          "p95": 64.41900275
+        },
+        "tpot_ms": {
+          "p50": 26.877460380952378,
+          "p95": 31.923535474603174
+        },
+        "stream_gap_ms": {
+          "p50": 26.45310900000004,
+          "p95": 37.33129600000001
+        },
+        "e2e_ms": {
+          "p50": 1753.116727,
+          "p95": 2075.42648325
+        },
+        "multi_token_chunks": 0
+      },
+      "decode_steps": 63,
+      "graph_replay_steps": 0,
+      "per_step": {
+        "span_us": {
+          "p50": 34509.224,
+          "p95": 39807.8863
+        },
+        "gap_us": {
+          "p50": 28865.73974609375,
+          "p95": 34200.9392578125
+        },
+        "kernels": {
+          "p50": 296,
+          "p95": 296.9
+        },
+        "graph_kernels": {
+          "p50": 0,
+          "p95": 0.0
+        },
+        "matched_host_launches": {
+          "p50": 296,
+          "p95": 296.9
+        }
+      },
+      "sums": {
+        "span_us": 2241867.007,
+        "gap_us": 1885228.0815429688,
+        "kernels": 18652,
+        "graph_kernels": 0,
+        "matched_host_launches": 18652
+      },
+      "between_decode_steps_gap_us": 22387.708984375
+    },
+    "A2": {
+      "mode": "FULL_AND_PIECEWISE",
+      "traces": [
+        "A2/trace/f45e6251c295_24805.async_llm.1794904297840934529.pt.trace.json.gz",
+        "A2/trace/rank0.1794904298056816688.pt.trace.json.gz"
+      ],
+      "timing": {
+        "requests": 12,
+        "duration_ms": 4803.791901,
+        "req_s": 2.4980266104995046,
+        "output_tok_s": 159.8737030719683,
+        "ttft_ms": {
+          "p50": 37.915893499999996,
+          "p95": 46.683673500000005
+        },
+        "tpot_ms": {
+          "p50": 5.757284373015873,
+          "p95": 5.785284155555555
+        },
+        "stream_gap_ms": {
+          "p50": 5.802483499999994,
+          "p95": 7.50406550000001
+        },
+        "e2e_ms": {
+          "p50": 400.1318525,
+          "p95": 409.70634065
+        },
+        "multi_token_chunks": 0
+      },
+      "decode_steps": 63,
+      "graph_replay_steps": 63,
+      "per_step": {
+        "span_us": {
+          "p50": 4617.647,
+          "p95": 4635.416499999999
+        },
+        "gap_us": {
+          "p50": 193.25146484375,
+          "p95": 201.30537109375
+        },
+        "kernels": {
+          "p50": 297,
+          "p95": 297.9
+        },
+        "graph_kernels": {
+          "p50": 290,
+          "p95": 290.0
+        },
+        "graph_launch_host_us": {
+          "p50": 463.29,
+          "p95": 587.0672
+        },
+        "graph_launch_to_first_us": {
+          "p50": 3788.86083984375,
+          "p95": 4073.3404296875
+        },
+        "gap_before_graph_submit_us": {
+          "p50": 0,
+          "p95": 0.0
+        },
+        "gap_graph_submit_to_first_us": {
+          "p50": 24.9287109375,
+          "p95": 29.814941406249996
+        },
+        "gap_between_graph_kernels_us": {
+          "p50": 168.6083984375,
+          "p95": 173.870166015625
+        },
+        "gap_after_graph_us": {
+          "p50": 0.0009765625,
+          "p95": 0.00146484375
+        }
+      },
+      "sums": {
+        "span_us": 287898.337,
+        "gap_us": 13150.36279296875,
+        "kernels": 18715,
+        "graph_kernels": 18270,
+        "graph_launch_host_us": 32033.869,
+        "graph_launch_to_first_us": 227964.42041015625,
+        "gap_before_graph_submit_us": 1202.78662109375,
+        "gap_graph_submit_to_first_us": 1641.08984375,
+        "gap_between_graph_kernels_us": 10306.42333984375,
+        "gap_after_graph_us": 0.06298828125
+      },
+      "between_decode_steps_gap_us": 692.89208984375
+    }
+  },
+  "exact_output_mismatch_indices": {
+    "A1_vs_A2": [],
+    "A1_vs_B": [],
+    "A2_vs_B": []
+  },
+  "graph_off_gap_split_us": {
+    "before_next_cuda_api_us": 1663423.345703125,
+    "after_next_cuda_api_entry_us": 221804.73583984375,
+    "unresolved_us": 0.0
+  }
+}

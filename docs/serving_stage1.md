@@ -195,6 +195,8 @@ python benchmarks/run_serving_stage1.py --diagnose-fixed-rate-drift --port 8037 
 
 ## 单路 Decode 的 GPU 空档
 
+真机结果及 CUDA API 时间线归因见 [T4 单路 Decode 报告](../results/t4_decode_gaps_20261117.md)。
+
 使用同一套 128 输入 / 64 输出的单路工作负载。A1/A2 使用 `FULL_AND_PIECEWISE`，B 将 `cudagraph_mode` 设为 `NONE`。三组保留 vLLM 的 Inductor 编译模式，以隔离 Graph 回放路径的变化。每组预热后计时 12 个串行请求，另外独立采集一个请求的 trace。 [vLLM CUDA Graph 模式](https://docs.vllm.ai/en/v0.33.0/design/cuda_graphs/)
 
 用 GPU 步注解取出首 token 之后的 63 个 Decode 步。统计 kernel、memcpy、memset 时间的并集，再求每步的无事件空档。Graph 组用 trace 的 correlation ID 将 CPU `cudaGraphLaunch` 与 GPU 上的 graph kernels 对齐。分开记录 API 进入之前、API 进入到首个 graph kernel、graph kernel 执行跨度之内、末个 graph kernel 之后这四段中的空档。API 到首 kernel 的墙钟时间可能与其他 GPU 活动重叠，两个指标分别记录。
