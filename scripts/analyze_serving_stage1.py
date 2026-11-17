@@ -18,7 +18,8 @@ from bench_serving_stream import WORKLOADS, make_requests, phase_means, summariz
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace, long_requests
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
-from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GAP_SEED, decode_timeline
+from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GAP_SEED
+from bench_serving_decode_gaps import decode_timeline, graph_off_gap_split
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED as FIXED_RATE_SEED
 from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
@@ -528,6 +529,7 @@ def audit_decode_gaps(z, report, files_verified):
     matrix = report['decode_gap_comparison']
     require(set(matrix) == {arm for arm, _ in DECODE_GAP_ARMS}, 'Missing CUDA Graph comparison arms')
     commands, outputs = {}, {}
+    graph_off = None
     for arm, mode in DECODE_GAP_ARMS:
         command = json.loads(z.read(f'{arm}/command.json'))
         config_index = command.index('--compilation-config') + 1
@@ -556,16 +558,20 @@ def audit_decode_gaps(z, report, files_verified):
         traces = matrix[arm]['traces']
         rank0 = [name for name in traces if name.startswith(f'{arm}/trace/rank0.')]
         require(len(rank0) == 1, f'{arm}: expected one rank0 trace')
-        timeline = decode_timeline(read_json(z.read(rank0[0]))['traceEvents'], mode != 'NONE')
+        events = read_json(z.read(rank0[0]))['traceEvents']
+        timeline = decode_timeline(events, mode != 'NONE')
         require(timeline == json.loads(z.read(f'{arm}/decode-timeline.json')), f'{arm}: trace metrics differ')
         require(matrix[arm]['mode'] == mode and all(matrix[arm][key] == value
                 for key, value in timeline.items() if key != 'steps'), f'{arm}: reported trace metrics differ')
+        if mode == 'NONE':
+            graph_off = graph_off_gap_split(events)
+            require(abs(sum(graph_off.values()) - timeline['sums']['gap_us']) < 0.01, f'{arm}: incomplete gap split')
     require(commands['A1'] == commands['B'] == commands['A2'], 'Comparison flags changed outside CUDA Graph mode')
     mismatches = {}
     for ref, trial in (('A1', 'A2'), ('A1', 'B'), ('A2', 'B')):
         mismatches[f'{ref}_vs_{trial}'] = [i for i, (a, b) in enumerate(zip(outputs[ref], outputs[trial], strict=True)) if a != b]
     return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], arms=matrix,
-                exact_output_mismatch_indices=mismatches)
+                exact_output_mismatch_indices=mismatches, graph_off_gap_split_us=graph_off)
 
 
 def audit(archive):

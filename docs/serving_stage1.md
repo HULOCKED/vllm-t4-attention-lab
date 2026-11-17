@@ -199,6 +199,8 @@ python benchmarks/run_serving_stage1.py --diagnose-fixed-rate-drift --port 8037 
 
 用 GPU 步注解取出首 token 之后的 63 个 Decode 步。统计 kernel、memcpy、memset 时间的并集，再求每步的无事件空档。Graph 组用 trace 的 correlation ID 将 CPU `cudaGraphLaunch` 与 GPU 上的 graph kernels 对齐。分开记录 API 进入之前、API 进入到首个 graph kernel、graph kernel 执行跨度之内、末个 graph kernel 之后这四段中的空档。API 到首 kernel 的墙钟时间可能与其他 GPU 活动重叠，两个指标分别记录。
 
+关 Graph 组还在离线审计时逐个对齐空档之后的首个 GPU 活动及其 CUDA API。可唯一关联时，以 API 入口切开空档，统计调用前与调用后的时间。同时保留关联不唯一或缺失的时间。该拆分给出 CPU 晚提交的时间上界，进一步区分 Python、CPU 调度或驱动开销需要更细的 host trace。
+
 ```bash
 python cloud/make_serving_stage1_colab.py --compare-decode-gaps --output dist/serving_decode_gaps_colab.py
 python benchmarks/run_serving_stage1.py --compare-decode-gaps --port 8040 --output-root dist/decode_gaps

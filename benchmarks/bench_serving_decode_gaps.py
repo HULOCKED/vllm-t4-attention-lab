@@ -1,6 +1,6 @@
 """Measure GPU event gaps in the single-request Decode steps of a Kineto trace."""
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 import gzip
 import json
@@ -89,3 +89,42 @@ def read_decode_timeline(trace_path, graph_enabled):
     with gzip.open(trace_path, 'rt') as source:
         trace = json.load(source)
     return decode_timeline(trace['traceEvents'], graph_enabled)
+
+
+def graph_off_gap_split(events):
+    """Split Decode gaps using the CUDA API linked to the next GPU activity."""
+    full = [e for e in events if e.get('ph') == 'X' and e.get('dur', 0) > 0]
+    gpu = sorted((e for e in full if e.get('cat') in ('kernel', 'gpu_memcpy', 'gpu_memset')),
+                 key=lambda e: e['ts'])
+    gpu_start = [e['ts'] for e in gpu]
+    steps = [(e['ts'], e['ts'] + e['dur']) for e in full
+             if e.get('cat') == 'gpu_user_annotation' and e['name'] == STEP]
+    host = defaultdict(list)
+    for event in full:
+        if (event.get('cat') in ('cuda_runtime', 'cuda_driver') and
+                any(op in event['name'].lower() for op in ('launch', 'memcpy', 'memset'))):
+            correlation = event.get('args', {}).get('correlation')
+            if correlation:
+                host[correlation].append(event['ts'])
+    gaps = interval_gaps([(e['ts'], e['ts'] + e['dur']) for e in gpu], gpu_start[0],
+                         max(e['ts'] + e['dur'] for e in gpu))
+    before_api = after_api = unmatched = 0.0
+    for left, right in gaps:
+        if not any(min(right, end) > max(left, start) for start, end in steps):
+            continue
+        i = bisect_left(gpu_start, right)
+        correlation = gpu[i].get('args', {}).get('correlation')
+        candidates = host[correlation]
+        valid = bisect_right(gpu_start, right) == i + 1 and len(candidates) == 1 and candidates[0] <= right
+        for start, end in steps:
+            a, b = max(start, left), min(end, right)
+            if a >= b:
+                continue
+            if not valid:
+                unmatched += b - a
+                continue
+            split = min(b, max(a, candidates[0]))
+            before_api += split - a
+            after_api += b - split
+    return dict(before_next_cuda_api_us=before_api, after_next_cuda_api_entry_us=after_api,
+                unresolved_us=unmatched)
