@@ -20,7 +20,8 @@ from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_a
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED as FIXED_RATE_SEED
 from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
-from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, patch_scheduler
+from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
+from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, patch_scheduler, trace_drift_step
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
 
@@ -475,6 +476,53 @@ def audit_fixed_rate(z, report, files_verified):
                 **matrix, server_phases=phase_metrics, exact_output_mismatch_indices=output_drift)
 
 
+def audit_fixed_rate_drift(z, report, files_verified):
+    capture = report['fixed_rate_drift']
+    require((capture['target_index'], capture['output_ordinal']) == (DRIFT_TARGET, DRIFT_ORDINAL),
+            'Unexpected Decode replay target')
+    require(set(capture['arms']) == {arm for arm, _ in ARMS}, 'Missing replay arm')
+    upstream = z.read('upstream_scheduler.py')
+    policy = report['kv_policy']
+    require(policy['base_sha256'] == hashlib.sha256(upstream).hexdigest() == PINNED_SCHEDULER_SHA256,
+            'Replay base Scheduler differs')
+    require(policy['shared_work_budget'] == SHARED_WORK_BUDGET, 'Replay shared budget differs')
+    for shared, field in ((True, 'patched_sha256'), (False, 'control_sha256')):
+        source = trace_drift_step(patch_scheduler(upstream, shared), drift_target()['prompt'][:12], DRIFT_ORDINAL)
+        require(hashlib.sha256(source.encode()).hexdigest() == policy[field], f'Replay Scheduler differs: {field}')
+    modes = (False, True) if report['smoke'] else (False, False, True, False, True, False)
+    expected = arrival_schedule(DRIFT_RATE, REQUESTS_PER_RATE, FIXED_RATE_SEED + DRIFT_RATE)
+    commands = {}
+    for arm, _ in ARMS:
+        lines = z.read(f'{arm}/server.log').decode().splitlines()
+        role = 'candidate' if arm == 'B' else 'control'
+        markers = [line for line in lines if 'KV_PREFILL_POLICY_MODULE ' in line]
+        require(markers and all(f'/{role}/python_overlay/' in line for line in markers), f'{arm}: wrong overlay')
+        command = json.loads(z.read(f'{arm}/command.json'))
+        require(command[command.index('--long-prefill-token-threshold') + 1] == '512', f'{arm}: wrong cap')
+        for flag in ('--port', '--profiler-config'):
+            command[command.index(flag) + 1] = '<arm-specific>'
+        commands[arm] = command
+        marker = 'FIXED_RATE_DRIFT_STEP '
+        steps = [json.loads(line.split(marker, 1)[1]) for line in lines if marker in line]
+        require(len(steps) == len(modes), f'{arm}: missing or extra target step')
+        rebuilt = []
+        for i, (scored, step) in enumerate(zip(modes, steps, strict=True)):
+            tag = f'{arm}/replay-{i}'
+            rows = json.loads(z.read(tag + '.json'))
+            require(len(rows) == len(expected), f'{tag}: request count differs')
+            for row, scheduled in zip(rows, expected, strict=True):
+                require(all(row[k] == v for k, v in scheduled.items()), f'{tag}: workload drift')
+                require(row['finish_reason'] == 'length' and len(row['output_token_ids']) == row['output_length']
+                        and sum(c['tokens'] for c in row['chunks']) == row['output_length'], f'{tag}: invalid response')
+                expected_scores = row['output_length'] if scored and row['index'] == DRIFT_TARGET else 0
+                require(len(row.get('top_logprobs', [])) == expected_scores, f'{tag}: wrong score instrumentation')
+            rebuilt.append(dict(scored=scored, **drift_observation(rows, step)))
+        require(rebuilt == capture['arms'][arm] == json.loads(z.read(f'{arm}/target-observations.json')),
+                f'{arm}: target observations differ')
+    require(commands['A1'] == commands['B'] == commands['A2'], 'Replay server flags differ')
+    return dict(status='PASS', smoke=report['smoke'], files_verified=files_verified, **capture)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -490,6 +538,8 @@ def audit(archive):
             return audit_decode_drift(z, report, len(manifest))
         if 'fixed_rate' in report:
             return audit_fixed_rate(z, report, len(manifest))
+        if 'fixed_rate_drift' in report:
+            return audit_fixed_rate_drift(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:

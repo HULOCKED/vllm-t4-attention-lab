@@ -181,3 +181,14 @@ A1/A2 使用每请求前缀感知预算，B 使用批次共享预算。每个阶
 python cloud/make_serving_stage1_colab.py --compare-fixed-rate --output dist/serving_fixed_rate_colab.py
 python benchmarks/run_serving_stage1.py --compare-fixed-rate --port 8034 --output-root dist/fixed_rate
 ```
+
+### 复查第 77 条短流的输出分歧
+
+复用 10 请求/秒的 80 条请求和原发送时间表。A1/A2 用每请求预算，B 用共享预算。每组重放六次，其中四次使用普通请求，两次只给目标请求打开 top-10 logprobs。Scheduler 在目标的第 12 个输出 token 记录采样结果、batch row index 和同批每个请求的调度 token 数。离线检查用原始 SSE 响应核对 EngineCore 记录的 token，保留前 11 个 token 来判断两次回放能否比较同一位置的候选分数。
+
+回放包含少量诊断日志。HTTP 返回的 logprobs 可用于检查候选是否接近，精度受评分、模型路径和数据类型影响。这轮用于排查输出分歧。正式时延和吞吐仍取自固定到达率实验。
+
+```bash
+python cloud/make_serving_stage1_colab.py --diagnose-fixed-rate-drift --output dist/serving_fixed_rate_drift_colab.py
+python benchmarks/run_serving_stage1.py --diagnose-fixed-rate-drift --port 8037 --output-root dist/fixed_rate_drift
+```

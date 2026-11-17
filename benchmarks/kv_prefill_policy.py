@@ -120,9 +120,27 @@ if (prefill_step_budget is not None and request.num_output_tokens == 0
     return source
 
 
-def prepare_overlay(scheduler, directory, shared_budget=False):
+def trace_drift_step(source, prompt_signature, output_ordinal):
+    anchor = '            new_token_ids = generated_token_ids\n'
+    probe = f'''            if (new_token_ids and request.num_output_tokens == {output_ordinal - 1}
+                    and request.prompt_token_ids is not None
+                    and list(request.prompt_token_ids[:{len(prompt_signature)}]) == {prompt_signature!r}):
+                from json import dumps
+
+                print("FIXED_RATE_DRIFT_STEP " + dumps(dict(
+                    request_id=req_id, token_id=int(new_token_ids[0]), row_index=req_index,
+                    num_scheduled_tokens=scheduler_output.num_scheduled_tokens,
+                    total_num_scheduled_tokens=scheduler_output.total_num_scheduled_tokens)), flush=True)
+'''
+    return replace_once(source, anchor, anchor + probe)
+
+
+def prepare_overlay(scheduler, directory, shared_budget=False, *, trace_target=None):
     original = scheduler.read_bytes()
     modified = patch_scheduler(original, shared_budget)
+    if trace_target is not None:
+        modified = trace_drift_step(modified, *trace_target)
+        compile(modified, 'kv_prefill_scheduler.py', 'exec')
     overlay = directory / 'python_overlay' / 'vllm'
     source_root = scheduler.parents[len(SCHEDULER_PATH.parts) - 1]
     source_dir, dest_dir = source_root, overlay

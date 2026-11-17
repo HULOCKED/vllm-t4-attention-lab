@@ -24,6 +24,7 @@ from bench_serving_injection import align_trace, paired_trials, run_trial
 from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
 from bench_serving_decode_drift import CASES, describe, early_steps, replay, replay_matrix, target_row
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED, fixed_rate_summary, replay_fixed_rate
+from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, prepare_overlay
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
@@ -285,6 +286,39 @@ def run_fixed_rate_comparison(directory, first_port, count, control, candidate):
     return dict(requests_per_rate=count, arms=measurements)
 
 
+def run_fixed_rate_drift(directory, first_port, control, candidate, smoke):
+    modes = (False, True) if smoke else (False, False, True, False, True, False)
+    result = {}
+    for index, (arm, _) in enumerate(ARMS):
+        output = directory / arm
+        output.mkdir()
+        port = first_port + index
+        command = serving_command(output, port, 512)
+        save_json(output / 'command.json', command)
+        print('FIXED_RATE_DRIFT_ARM', arm, flush=True)
+        replays = []
+        with serving(output, port, command, candidate if arm == 'B' else control):
+            replay_fixed_rate(port, DRIFT_RATE, 20, SEED - 1, 'drift-warm')
+            for i, scored in enumerate(modes):
+                rows = replay_fixed_rate(port, DRIFT_RATE, REQUESTS_PER_RATE, SEED + DRIFT_RATE,
+                                         f'drift-10-{i}', score_index=DRIFT_TARGET if scored else None)
+                save_json(output / f'replay-{i}.json', rows)
+                replays.append(rows)
+                print('FIXED_RATE_DRIFT_REPLAY', arm, i, 'scored' if scored else 'plain', flush=True)
+        marker = 'FIXED_RATE_DRIFT_STEP '
+        steps = [json.loads(line.split(marker, 1)[1]) for line in
+                 (output / 'server.log').read_text(encoding='utf-8', errors='replace').splitlines()
+                 if marker in line]
+        if len(steps) != len(modes):
+            raise RuntimeError(f'{arm}: expected {len(modes)} target Decoder steps, found {len(steps)}')
+        observations = [dict(scored=scored, **drift_observation(rows, step)) for scored, rows, step in
+                        zip(modes, replays, steps, strict=True)]
+        save_json(output / 'target-observations.json', observations)
+        result[arm] = observations
+        print('FIXED_RATE_DRIFT_RESULT', arm, json.dumps(observations), flush=True)
+    return dict(target_index=DRIFT_TARGET, output_ordinal=DRIFT_ORDINAL, arms=result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
@@ -296,6 +330,7 @@ def main():
     mode.add_argument('--compare-kv-prefill', action='store_true', help='Compare static 512 with prefix-aware policy.')
     mode.add_argument('--diagnose-decode-drift', action='store_true', help='Replay a static baseline token difference.')
     mode.add_argument('--compare-fixed-rate', action='store_true', help='Compare shared and per-request budgets at fixed arrival rates.')
+    mode.add_argument('--diagnose-fixed-rate-drift', action='store_true', help='Replay request 77 and record its output step.')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     args = parser.parse_args()
@@ -310,6 +345,8 @@ def main():
             prefix = 'kv_prefill_shared'
     elif args.compare_fixed_rate:
         prefix = 'kv_prefill_fixed_rate'
+    elif args.diagnose_fixed_rate_drift:
+        prefix = 'kv_prefill_fixed_rate_drift'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -357,26 +394,32 @@ def main():
             report['decode_drift'] = run_decode_drift(directory, args.port, 1 if args.smoke else 12)
             report['status'] = 'PASS'
             return
-        if args.compare_chunk_cap or args.compare_kv_prefill or args.compare_fixed_rate:
+        if args.compare_chunk_cap or args.compare_kv_prefill or args.compare_fixed_rate or args.diagnose_fixed_rate_drift:
             scheduler = Path(installed.locate_file('vllm/v1/core/sched/scheduler.py'))
             scheduler_source = scheduler.read_text(encoding='utf-8')
             if 'long_prefill_token_threshold' not in scheduler_source:
                 raise RuntimeError('Pinned wheel Scheduler does not expose the planned cap')
             (directory / 'upstream_scheduler.py').write_bytes(scheduler.read_bytes())
             count = 1 if args.smoke else 8
-            if args.compare_kv_prefill or args.compare_fixed_rate:
-                shared = args.shared_prefill_budget or args.compare_fixed_rate
+            if args.compare_kv_prefill or args.compare_fixed_rate or args.diagnose_fixed_rate_drift:
+                shared = args.shared_prefill_budget or args.compare_fixed_rate or args.diagnose_fixed_rate_drift
+                trace_target = (drift_target()['prompt'][:12], DRIFT_ORDINAL) if args.diagnose_fixed_rate_drift else None
                 with TemporaryDirectory(prefix='kv_prefill_') as temporary:
                     home = Path(temporary)
-                    overlay, patch, sha = prepare_overlay(scheduler, home / 'candidate', shared_budget=shared)
+                    overlay, patch, sha = prepare_overlay(scheduler, home / 'candidate', shared_budget=shared,
+                                                          trace_target=trace_target)
                     (directory / 'kv_prefill.patch').write_text(patch, encoding='utf-8')
                     report['kv_policy'] = dict(base_sha256=PINNED_SCHEDULER_SHA256, patched_sha256=sha)
                     control_overlay = None
                     if shared:
-                        control_overlay, control_patch, control_sha = prepare_overlay(scheduler, home / 'control')
+                        control_overlay, control_patch, control_sha = prepare_overlay(scheduler, home / 'control',
+                                                                                     trace_target=trace_target)
                         (directory / 'control_prefill.patch').write_text(control_patch, encoding='utf-8')
                         report['kv_policy'].update(control_sha256=control_sha, shared_work_budget=SHARED_WORK_BUDGET)
-                    if args.compare_fixed_rate:
+                    if args.diagnose_fixed_rate_drift:
+                        report['fixed_rate_drift'] = run_fixed_rate_drift(
+                            directory, args.port, control_overlay, overlay, args.smoke)
+                    elif args.compare_fixed_rate:
                         report['fixed_rate'] = run_fixed_rate_comparison(
                             directory, args.port, 10 if args.smoke else REQUESTS_PER_RATE, control_overlay, overlay)
                     else:
