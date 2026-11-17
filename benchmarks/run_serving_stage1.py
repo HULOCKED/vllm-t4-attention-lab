@@ -23,6 +23,7 @@ from bench_serving_stream import MODEL, REVISION, WORKLOADS, phase_means, run
 from bench_serving_injection import align_trace, paired_trials, run_trial
 from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
 from bench_serving_decode_drift import CASES, describe, early_steps, replay, replay_matrix, target_row
+from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GAP_SEED, read_decode_timeline
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED, fixed_rate_summary, replay_fixed_rate
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, prepare_overlay
@@ -319,6 +320,36 @@ def run_fixed_rate_drift(directory, first_port, control, candidate, smoke):
     return dict(target_index=DRIFT_TARGET, output_ordinal=DRIFT_ORDINAL, arms=result)
 
 
+def run_decode_gap_comparison(directory, first_port, smoke):
+    arms = {}
+    for index, (arm, mode) in enumerate(DECODE_GAP_ARMS):
+        output = directory / arm
+        output.mkdir()
+        port = first_port + index
+        command = serving_command(output, port)
+        command.extend(['--compilation-config', json.dumps(dict(mode=3, cudagraph_mode=mode))])
+        save_json(output / 'command.json', command)
+        print('DECODE_GAP_ARM', arm, mode, flush=True)
+        with serving(output, port, command):
+            run('decode_c1', 4, DECODE_GAP_SEED, port, 'decode-gap-warm')
+            measured = run('decode_c1', 2 if smoke else 12, DECODE_GAP_SEED, port, 'decode-gap-timed')
+            save_json(output / 'timing.json', measured)
+
+            def execute():
+                save_json(output / 'profile.json', run('decode_c1', 1, DECODE_GAP_SEED, port, 'decode-gap-profile'))
+
+            captures = capture(port, output / 'trace', execute)
+            rank0 = next(path for path in captures if path.name.startswith('rank0.'))
+            timeline = read_decode_timeline(rank0, mode != 'NONE')
+            save_json(output / 'decode-timeline.json', timeline)
+        arms[arm] = dict(mode=mode, traces=[path.relative_to(directory).as_posix() for path in captures],
+                         timing=measured['summary'], decode_steps=timeline['decode_steps'],
+                         graph_replay_steps=timeline['graph_replay_steps'], per_step=timeline['per_step'],
+                         sums=timeline['sums'], between_decode_steps_gap_us=timeline['between_decode_steps_gap_us'])
+        print('DECODE_GAP_RESULT', arm, json.dumps(arms[arm]), flush=True)
+    return arms
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
@@ -331,6 +362,7 @@ def main():
     mode.add_argument('--diagnose-decode-drift', action='store_true', help='Replay a static baseline token difference.')
     mode.add_argument('--compare-fixed-rate', action='store_true', help='Compare shared and per-request budgets at fixed arrival rates.')
     mode.add_argument('--diagnose-fixed-rate-drift', action='store_true', help='Replay request 77 and record its output step.')
+    mode.add_argument('--compare-decode-gaps', action='store_true', help='Compare single-request Decode with CUDA Graph on and off.')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     args = parser.parse_args()
@@ -347,6 +379,8 @@ def main():
         prefix = 'kv_prefill_fixed_rate'
     elif args.diagnose_fixed_rate_drift:
         prefix = 'kv_prefill_fixed_rate_drift'
+    elif args.compare_decode_gaps:
+        prefix = 'decode_gaps'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -359,6 +393,7 @@ def main():
                         Path(__file__).with_name('bench_serving_injection.py'),
                         Path(__file__).with_name('bench_serving_chunk_cap.py'),
                         Path(__file__).with_name('bench_serving_decode_drift.py'),
+                        Path(__file__).with_name('bench_serving_decode_gaps.py'),
                         Path(__file__).with_name('bench_serving_fixed_rate.py'),
                         Path(__file__).with_name('kv_prefill_policy.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
@@ -389,6 +424,10 @@ def main():
             raise RuntimeError('Baseline requires the upstream, unmodified Attention source')
         save_json(directory / 'dependencies.json', sorted((d.metadata['Name'], d.version)
                   for d in distributions() if d.metadata['Name']))
+        if args.compare_decode_gaps:
+            report['decode_gap_comparison'] = run_decode_gap_comparison(directory, args.port, args.smoke)
+            report['status'] = 'PASS'
+            return
         if args.diagnose_decode_drift:
             report['command'] = serving_command(directory, args.port, 512)
             report['decode_drift'] = run_decode_drift(directory, args.port, 1 if args.smoke else 12)

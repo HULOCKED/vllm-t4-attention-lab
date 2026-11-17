@@ -18,6 +18,7 @@ from bench_serving_stream import WORKLOADS, make_requests, phase_means, summariz
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace, long_requests
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
+from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GAP_SEED, decode_timeline
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED as FIXED_RATE_SEED
 from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
@@ -523,6 +524,50 @@ def audit_fixed_rate_drift(z, report, files_verified):
     return dict(status='PASS', smoke=report['smoke'], files_verified=files_verified, **capture)
 
 
+def audit_decode_gaps(z, report, files_verified):
+    matrix = report['decode_gap_comparison']
+    require(set(matrix) == {arm for arm, _ in DECODE_GAP_ARMS}, 'Missing CUDA Graph comparison arms')
+    commands, outputs = {}, {}
+    for arm, mode in DECODE_GAP_ARMS:
+        command = json.loads(z.read(f'{arm}/command.json'))
+        config_index = command.index('--compilation-config') + 1
+        require(json.loads(command[config_index]) == dict(mode=3, cudagraph_mode=mode),
+                f'{arm}: unexpected compilation config')
+        log = z.read(f'{arm}/server.log').decode()
+        require("'mode': <CompilationMode.VLLM_COMPILE: 3>" in log and f"'cudagraph_mode': <CUDAGraphMode.{mode}:" in log,
+                f'{arm}: EngineCore did not report the intended comparison mode')
+        for flag in ('--port', '--profiler-config', '--compilation-config'):
+            command[command.index(flag) + 1] = '<arm-specific>'
+        commands[arm] = command
+        for name, count in (('timing', 2 if report['smoke'] else 12), ('profile', 1)):
+            case = json.loads(z.read(f'{arm}/{name}.json'))
+            rows = case['requests']
+            require(case['case'] == 'decode_c1' and case['seed'] == DECODE_GAP_SEED
+                    and case['concurrency_limit'] == 1 and len(rows) == count, f'{arm}/{name}: wrong workload')
+            for row, expected in zip(rows, make_requests('decode_c1', count, DECODE_GAP_SEED), strict=True):
+                require(all(row[key] == value for key, value in expected.items()) and row['finish_reason'] == 'length'
+                        and len(row['output_token_ids']) == sum(chunk['tokens'] for chunk in row['chunks']) == 64,
+                        f'{arm}/{name}: unexpected response')
+            recomputed = summary(rows, case['summary']['duration_ms'])
+            require(recomputed == case['summary'], f'{arm}/{name}: timing summary differs')
+            if name == 'timing':
+                outputs[arm] = [r['output_token_ids'] for r in rows]
+                require(recomputed == matrix[arm]['timing'], f'{arm}: wrong published timing')
+        traces = matrix[arm]['traces']
+        rank0 = [name for name in traces if name.startswith(f'{arm}/trace/rank0.')]
+        require(len(rank0) == 1, f'{arm}: expected one rank0 trace')
+        timeline = decode_timeline(read_json(z.read(rank0[0]))['traceEvents'], mode != 'NONE')
+        require(timeline == json.loads(z.read(f'{arm}/decode-timeline.json')), f'{arm}: trace metrics differ')
+        require(matrix[arm]['mode'] == mode and all(matrix[arm][key] == value
+                for key, value in timeline.items() if key != 'steps'), f'{arm}: reported trace metrics differ')
+    require(commands['A1'] == commands['B'] == commands['A2'], 'Comparison flags changed outside CUDA Graph mode')
+    mismatches = {}
+    for ref, trial in (('A1', 'A2'), ('A1', 'B'), ('A2', 'B')):
+        mismatches[f'{ref}_vs_{trial}'] = [i for i, (a, b) in enumerate(zip(outputs[ref], outputs[trial], strict=True)) if a != b]
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], arms=matrix,
+                exact_output_mismatch_indices=mismatches)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -540,6 +585,8 @@ def audit(archive):
             return audit_fixed_rate(z, report, len(manifest))
         if 'fixed_rate_drift' in report:
             return audit_fixed_rate_drift(z, report, len(manifest))
+        if 'decode_gap_comparison' in report:
+            return audit_decode_gaps(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:
