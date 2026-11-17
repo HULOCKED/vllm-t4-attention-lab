@@ -1,0 +1,684 @@
+{
+  "status": "PASS",
+  "files_verified": 65,
+  "smoke": false,
+  "chunk_kernel_times": {
+    "A1": [
+      {
+        "prefill_tokens": 1792,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 172.272166,
+        "attention_kernel_sum_ms": 127.487472,
+        "other_kernel_sum_ms": 43.272181,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            127.487472
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            31.244394
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            5.081417
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            2.792124
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            1.535806
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 736,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 138.225339,
+        "attention_kernel_sum_ms": 119.151,
+        "other_kernel_sum_ms": 18.622059,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            119.151
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_tn",
+            7.947496
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            5.818491
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            2.112111
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+            1.277188
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 544,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 123.981702,
+        "attention_kernel_sum_ms": 108.934082,
+        "other_kernel_sum_ms": 14.828875,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            108.934082
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            11.164317
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            1.454879
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            1.258817
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            0.287964
+          ]
+        ],
+        "context_requests": 2
+      }
+    ],
+    "B": [
+      {
+        "prefill_tokens": 1536,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 137.752234,
+        "attention_kernel_sum_ms": 97.953026,
+        "other_kernel_sum_ms": 39.070962,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            97.953026
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            28.586904
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            4.186276
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            2.822661
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            1.2801
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 736,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 127.297228,
+        "attention_kernel_sum_ms": 107.973421,
+        "other_kernel_sum_ms": 18.872353,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            107.973421
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_tn",
+            8.066548
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            5.905504
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            2.112015
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+            1.302627
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 560,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 119.208635,
+        "attention_kernel_sum_ms": 103.911171,
+        "other_kernel_sum_ms": 15.07958,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            103.911171
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            11.303306
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            1.518435
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            1.276227
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            0.295677
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 240,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 59.302885,
+        "attention_kernel_sum_ms": 51.446027,
+        "other_kernel_sum_ms": 7.566526,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            51.446027
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_tn",
+            3.271639
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            2.016312
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            0.609911
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_relu_f2f_tn",
+            0.582037
+          ]
+        ],
+        "context_requests": 2
+      }
+    ],
+    "A2": [
+      {
+        "prefill_tokens": 1792,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 177.04683,
+        "attention_kernel_sum_ms": 131.996663,
+        "other_kernel_sum_ms": 43.97729,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            131.996663
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            31.859375
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            5.075346
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            2.871807
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            1.531649
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 736,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 141.062104,
+        "attention_kernel_sum_ms": 121.742329,
+        "other_kernel_sum_ms": 18.869994,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            121.742329
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_tn",
+            8.094256
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            5.892034
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            2.106931
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+            1.295204
+          ]
+        ],
+        "context_requests": 2
+      },
+      {
+        "prefill_tokens": 544,
+        "prior_prefill_tokens": null,
+        "ideal_causal_pairs": null,
+        "gpu_step_span_ms": 126.051261,
+        "attention_kernel_sum_ms": 110.866308,
+        "other_kernel_sum_ms": 14.969536,
+        "attention_launches": 24,
+        "top_kernels_ms": [
+          [
+            "kernel_unified_attention",
+            110.866308
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+            11.271565
+          ],
+          [
+            "triton_poi_fused_mul_silu_slice_1",
+            1.456036
+          ],
+          [
+            "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn",
+            1.279428
+          ],
+          [
+            "triton_per_fused_fused_add_rms_norm_2",
+            0.289467
+          ]
+        ],
+        "context_requests": 2
+      }
+    ]
+  },
+  "trials_per_arm": 8,
+  "medians": {
+    "A1": {
+      "short_max_gap_ms": 153.3027765,
+      "short_tpot_ms": 12.165040888888889,
+      "long_ttft_ms": 458.07229475,
+      "wave_output_tokens_per_s": 234.3591423374403,
+      "long_max_ttft_ms": 458.368731
+    },
+    "B": {
+      "short_max_gap_ms": 127.978823,
+      "short_tpot_ms": 12.315992071428571,
+      "long_ttft_ms": 469.79612575,
+      "wave_output_tokens_per_s": 231.83871599092174,
+      "long_max_ttft_ms": 469.90083
+    },
+    "A2": {
+      "short_max_gap_ms": 154.3715715,
+      "short_tpot_ms": 12.470954722222222,
+      "long_ttft_ms": 473.68546825,
+      "wave_output_tokens_per_s": 228.82797225897576,
+      "long_max_ttft_ms": 474.08624199999997
+    }
+  },
+  "matched_delta_b_minus_a": {
+    "short_max_gap_ms": -25.456870499999994,
+    "short_tpot_ms": 0.014388793650794263,
+    "long_ttft_ms": 3.263161750000023,
+    "wave_output_tokens_per_s": -0.1310637111450177,
+    "long_max_ttft_ms": 2.818842249999989
+  },
+  "exact_token_matches_vs_a1": {
+    "B": {
+      "short": 23,
+      "long": 16
+    },
+    "A2": {
+      "short": 23,
+      "long": 16
+    }
+  },
+  "diagnostics": {
+    "A1": {
+      "files": [
+        "A1/trace/94a74f728f7a_15599.async_llm.1794836925098338576.pt.trace.json.gz",
+        "A1/trace/rank0.1794836925461585678.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injection_window_ms": [
+        129.051529,
+        597.010772
+      ],
+      "chunks": [
+        {
+          "name": "execute_context_2(1792)_generation_3(3)",
+          "start_ms": 143.229677,
+          "end_ms": 315.501843,
+          "context_tokens": 1792,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            134.019887,
+            133.478196,
+            133.886641
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(736)_generation_3(3)",
+          "start_ms": 316.695477,
+          "end_ms": 454.920816,
+          "context_tokens": 736,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            4.717714000000001,
+            5.519261000000029,
+            5.622488999999973
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(544)_generation_3(3)",
+          "start_ms": 456.108563,
+          "end_ms": 580.090265,
+          "context_tokens": 544,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ],
+          "context_requests": 2
+        }
+      ]
+    },
+    "B": {
+      "files": [
+        "B/trace/94a74f728f7a_16086.async_llm.1794836995642699524.pt.trace.json.gz",
+        "B/trace/rank0.1794836995861386298.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injection_window_ms": [
+        128.465713,
+        601.325759
+      ],
+      "chunks": [
+        {
+          "name": "execute_context_2(1536)_generation_3(3)",
+          "start_ms": 142.414851,
+          "end_ms": 280.167085,
+          "context_tokens": 1536,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(736)_generation_3(3)",
+          "start_ms": 281.362546,
+          "end_ms": 408.659774,
+          "context_tokens": 736,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            123.52407400000004,
+            124.593794,
+            124.46017599999999
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(560)_generation_3(3)",
+          "start_ms": 409.847074,
+          "end_ms": 529.055709,
+          "context_tokens": 560,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            2.4499139999999784,
+            2.6488780000000247,
+            2.5737720000000195
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(240)_generation_3(3)",
+          "start_ms": 530.241473,
+          "end_ms": 589.5443580000001,
+          "context_tokens": 240,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ],
+          "context_requests": 2
+        }
+      ]
+    },
+    "A2": {
+      "files": [
+        "A2/trace/94a74f728f7a_16570.async_llm.1794837066389330316.pt.trace.json.gz",
+        "A2/trace/rank0.1794837066619560689.pt.trace.json.gz"
+      ],
+      "status": "aligned",
+      "clock_ok": true,
+      "injection_window_ms": [
+        133.916784,
+        605.391345
+      ],
+      "chunks": [
+        {
+          "name": "execute_context_2(1792)_generation_3(3)",
+          "start_ms": 148.392514,
+          "end_ms": 325.439344,
+          "context_tokens": 1792,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            142.11971300000002,
+            141.819894,
+            141.570405
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(736)_generation_3(3)",
+          "start_ms": 326.635189,
+          "end_ms": 467.69729300000006,
+          "context_tokens": 736,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            2.322037000000023,
+            2.633135999999979,
+            2.711659999999938
+          ],
+          "context_requests": 2
+        },
+        {
+          "name": "execute_context_2(544)_generation_3(3)",
+          "start_ms": 468.884881,
+          "end_ms": 594.936142,
+          "context_tokens": 544,
+          "decode_tokens": 3,
+          "largest_gap_overlap_ms": [
+            0,
+            0,
+            0
+          ],
+          "context_requests": 2
+        }
+      ]
+    }
+  },
+  "long_requests_per_wave": 2,
+  "pure_prefill": {
+    "A1": {
+      "requests": 8,
+      "duration_ms": 1765.374016,
+      "req_s": 4.531617621815048,
+      "output_tok_s": 4.531617621815048,
+      "ttft_ms": {
+        "p50": 219.894457,
+        "p95": 220.28348495
+      },
+      "tpot_ms": null,
+      "stream_gap_ms": null,
+      "e2e_ms": {
+        "p50": 220.375543,
+        "p95": 220.81688344999998
+      },
+      "multi_token_chunks": 0
+    },
+    "B": {
+      "requests": 8,
+      "duration_ms": 1818.153153,
+      "req_s": 4.40006937083369,
+      "output_tok_s": 4.40006937083369,
+      "ttft_ms": {
+        "p50": 226.141471,
+        "p95": 229.70925925
+      },
+      "tpot_ms": null,
+      "stream_gap_ms": null,
+      "e2e_ms": {
+        "p50": 227.1900345,
+        "p95": 230.179205
+      },
+      "multi_token_chunks": 0
+    },
+    "A2": {
+      "requests": 8,
+      "duration_ms": 1810.102985,
+      "req_s": 4.419638035125388,
+      "output_tok_s": 4.419638035125388,
+      "ttft_ms": {
+        "p50": 225.475401,
+        "p95": 226.8696549
+      },
+      "tpot_ms": null,
+      "stream_gap_ms": null,
+      "e2e_ms": {
+        "p50": 225.940753,
+        "p95": 227.38660829999998
+      },
+      "multi_token_chunks": 0
+    }
+  },
+  "long_request_send_skew": {
+    "A1": {
+      "p50_ms": 0.6666604999999919,
+      "max_ms": 1.434788999999995
+    },
+    "B": {
+      "p50_ms": 0.6844435000000004,
+      "max_ms": 0.9307569999999998
+    },
+    "A2": {
+      "p50_ms": 0.5903954999999925,
+      "max_ms": 0.7476169999999911
+    }
+  },
+  "short_gap_sse_sensitivity": {
+    "paired_delta_ms": [
+      -25.500328499999995,
+      -24.015414499999935,
+      -21.445091000000048,
+      -24.78651100000002,
+      -25.413412499999993,
+      -29.11549050000002,
+      -28.63180600000004,
+      -29.41184149999995
+    ],
+    "excluded_trial_indices": [
+      5
+    ],
+    "uncoalesced_pair_count": 7,
+    "uncoalesced_median_delta_ms": -25.413412499999993
+  },
+  "kv_policy": {
+    "base_sha256": "3b6dc718a7524a03e7a09e31b80bbc3ef945b8e79bebaf83054493879561f20d",
+    "patched_sha256": "1be116a5895145c0a19559ea82260603a4d5ecdd8d26cae886b5dc4564a0a23b",
+    "control_sha256": "95c2a3510e5ec4fa38a51b152c61a6173b3420c25d017db5d8a805f451724131",
+    "shared_work_budget": 800000
+  },
+  "coalesced_timing_events": {
+    "A1": 0,
+    "B": 0,
+    "A2": 1
+  },
+  "output_mismatches_vs_a1": {
+    "B": [
+      {
+        "trial": 5,
+        "seed": 20261121,
+        "request_index": 2,
+        "first_different_token": 2,
+        "token_ids": [
+          279,
+          220
+        ],
+        "differing_positions": 54,
+        "first_difference_from_injection_ms": [
+          -38.292977,
+          -33.555974
+        ]
+      }
+    ],
+    "A2": [
+      {
+        "trial": 5,
+        "seed": 20261121,
+        "request_index": 2,
+        "first_different_token": 2,
+        "token_ids": [
+          279,
+          220
+        ],
+        "differing_positions": 54,
+        "first_difference_from_injection_ms": [
+          -38.292977,
+          -33.755753
+        ]
+      }
+    ]
+  },
+  "solo_output_matches_vs_a1": {
+    "B": 8,
+    "A2": 8
+  }
+}
