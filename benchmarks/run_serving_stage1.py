@@ -19,10 +19,11 @@ import time
 import traceback
 import zipfile
 
-from bench_serving_stream import MODEL, REVISION, WORKLOADS, run
+from bench_serving_stream import MODEL, REVISION, WORKLOADS, phase_means, run
 from bench_serving_injection import align_trace, paired_trials, run_trial
 from bench_serving_chunk_cap import ARMS, chunk_alignment, compare_arms, observe_arm
 from bench_serving_decode_drift import CASES, describe, early_steps, replay, replay_matrix, target_row
+from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED, fixed_rate_summary, replay_fixed_rate
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, prepare_overlay
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
@@ -257,6 +258,33 @@ def run_decode_drift(directory, port, count):
     return dict(replays_per_case_and_logprob_setting=count, observations=observations, diagnostics=diagnostics)
 
 
+def run_fixed_rate_comparison(directory, first_port, count, control, candidate):
+    measurements = {}
+    for i, (arm, _) in enumerate(ARMS):
+        output = directory / arm
+        output.mkdir()
+        port = first_port + i
+        command = serving_command(output, port, 512)
+        save_json(output / 'command.json', command)
+        print('FIXED_RATE_ARM', arm, flush=True)
+        with serving(output, port, command, candidate if arm == 'B' else control):
+            replay_fixed_rate(port, RATES[-1], 20, SEED - 1, 'fixed-warm')
+            results = {}
+            for rate in RATES:
+                before = server_call(port, 'GET', '/metrics', 10)
+                rows = replay_fixed_rate(port, rate, count, SEED + rate, f'fixed-{rate}')
+                after = server_call(port, 'GET', '/metrics', 10)
+                (output / f'rate-{rate}-before.prom').write_bytes(before)
+                (output / f'rate-{rate}-after.prom').write_bytes(after)
+                save_json(output / f'rate-{rate}.json', rows)
+                queue = phase_means(before.decode(), after.decode())['request_queue_time_seconds']
+                metrics = fixed_rate_summary(rows, rate, queue)
+                results[str(rate)] = metrics
+                print('FIXED_RATE_RESULT', arm, rate, json.dumps(metrics), flush=True)
+            measurements[arm] = results
+    return dict(requests_per_rate=count, arms=measurements)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
@@ -267,6 +295,7 @@ def main():
     mode.add_argument('--compare-chunk-cap', action='store_true', help='Run the 0 / 512 / 0 cap comparison.')
     mode.add_argument('--compare-kv-prefill', action='store_true', help='Compare static 512 with prefix-aware policy.')
     mode.add_argument('--diagnose-decode-drift', action='store_true', help='Replay a static baseline token difference.')
+    mode.add_argument('--compare-fixed-rate', action='store_true', help='Compare shared and per-request budgets at fixed arrival rates.')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     args = parser.parse_args()
@@ -279,6 +308,8 @@ def main():
         prefix = 'kv_prefill_c2' if args.prefill_concurrency == 2 else 'kv_prefill'
         if args.shared_prefill_budget:
             prefix = 'kv_prefill_shared'
+    elif args.compare_fixed_rate:
+        prefix = 'kv_prefill_fixed_rate'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -291,6 +322,7 @@ def main():
                         Path(__file__).with_name('bench_serving_injection.py'),
                         Path(__file__).with_name('bench_serving_chunk_cap.py'),
                         Path(__file__).with_name('bench_serving_decode_drift.py'),
+                        Path(__file__).with_name('bench_serving_fixed_rate.py'),
                         Path(__file__).with_name('kv_prefill_policy.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
     report = dict(status='RUNNING', model=MODEL, revision=REVISION, commit=COMMIT,
@@ -325,28 +357,32 @@ def main():
             report['decode_drift'] = run_decode_drift(directory, args.port, 1 if args.smoke else 12)
             report['status'] = 'PASS'
             return
-        if args.compare_chunk_cap or args.compare_kv_prefill:
+        if args.compare_chunk_cap or args.compare_kv_prefill or args.compare_fixed_rate:
             scheduler = Path(installed.locate_file('vllm/v1/core/sched/scheduler.py'))
             scheduler_source = scheduler.read_text(encoding='utf-8')
             if 'long_prefill_token_threshold' not in scheduler_source:
                 raise RuntimeError('Pinned wheel Scheduler does not expose the planned cap')
             (directory / 'upstream_scheduler.py').write_bytes(scheduler.read_bytes())
             count = 1 if args.smoke else 8
-            if args.compare_kv_prefill:
+            if args.compare_kv_prefill or args.compare_fixed_rate:
+                shared = args.shared_prefill_budget or args.compare_fixed_rate
                 with TemporaryDirectory(prefix='kv_prefill_') as temporary:
                     home = Path(temporary)
-                    overlay, patch, sha = prepare_overlay(scheduler, home / 'candidate',
-                                                          shared_budget=args.shared_prefill_budget)
+                    overlay, patch, sha = prepare_overlay(scheduler, home / 'candidate', shared_budget=shared)
                     (directory / 'kv_prefill.patch').write_text(patch, encoding='utf-8')
                     report['kv_policy'] = dict(base_sha256=PINNED_SCHEDULER_SHA256, patched_sha256=sha)
                     control_overlay = None
-                    if args.shared_prefill_budget:
+                    if shared:
                         control_overlay, control_patch, control_sha = prepare_overlay(scheduler, home / 'control')
                         (directory / 'control_prefill.patch').write_text(control_patch, encoding='utf-8')
                         report['kv_policy'].update(control_sha256=control_sha, shared_work_budget=SHARED_WORK_BUDGET)
-                    report['chunk_cap'] = run_chunk_comparison(directory, args.port, count, overlay,
-                                                              long_count=args.prefill_concurrency,
-                                                              control_overlay=control_overlay)
+                    if args.compare_fixed_rate:
+                        report['fixed_rate'] = run_fixed_rate_comparison(
+                            directory, args.port, 10 if args.smoke else REQUESTS_PER_RATE, control_overlay, overlay)
+                    else:
+                        report['chunk_cap'] = run_chunk_comparison(directory, args.port, count, overlay,
+                                                                  long_count=args.prefill_concurrency,
+                                                                  control_overlay=control_overlay)
                 if digest(scheduler.read_bytes()) != PINNED_SCHEDULER_SHA256:
                     raise RuntimeError('Installed Scheduler changed during comparison')
             else:

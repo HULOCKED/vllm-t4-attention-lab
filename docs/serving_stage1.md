@@ -168,3 +168,14 @@ B 用 `q × p + q × (q + 1) / 2 + 128 × q` 作为单请求工作量代理，�
 python cloud/make_serving_stage1_colab.py --compare-kv-prefill --prefill-concurrency 2 --shared-prefill-budget --output dist/serving_shared_prefill_colab.py
 python benchmarks/run_serving_stage1.py --compare-kv-prefill --prefill-concurrency 2 --shared-prefill-budget --port 8030 --output-root dist/shared_prefill
 ```
+
+## 固定到达率混合压测
+
+A1/A2 使用每请求前缀感知预算，B 使用批次共享预算。每个阶段预热后分别按 6 和 10 请求/秒回放 80 条请求。每 10 个发送位置包含 8 条 128/64 短流和 2 条 1536/1 长 Prefill。两个长请求的计划发送间隔为 1 ms，用来让它们有机会在 Decode 活跃时竞争。时间表按固定种子生成，发包按绝对时间推进，前一个请求是否完成不会改变后一个请求的计划到达时间。
+
+保留所有实际发包时间、SSE 事件时间、输出 token 与 `/metrics` 快照。发包偏差是实际开始发 HTTP 请求的时间减去计划时间，用来检查负载是否按计划送达。短流指标用每条流最长的 SSE 间隔再计算 P95。长流看 TTFT P95。吞吐从首个计划发送位置计到最后一条请求结束，包含末尾排空。配合服务端队列直方图均值判断两档负载分别产生了多大排队压力。正式计时不打开 profiler。每档长流只有 16 条，P95 很容易受到少数请求影响，解释时需同时看两次对照是否一致。
+
+```bash
+python cloud/make_serving_stage1_colab.py --compare-fixed-rate --output dist/serving_fixed_rate_colab.py
+python benchmarks/run_serving_stage1.py --compare-fixed-rate --port 8034 --output-root dist/fixed_rate
+```

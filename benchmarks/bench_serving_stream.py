@@ -6,6 +6,7 @@ from http.client import HTTPConnection
 import json
 from pathlib import Path
 import random
+import re
 import statistics
 import time
 
@@ -66,17 +67,38 @@ def read_completion(response, start_ns, on_tokens=None, capture_logprobs=False):
     return result
 
 
-def summary(rows, duration_ms):
-    def percentiles(values):
-        if not values:
-            return None
-        values = sorted(values)
-        position = 0.95 * (len(values) - 1)
-        low = int(position)
-        high = min(low + 1, len(values) - 1)
-        return dict(p50=statistics.median(values),
-                    p95=values[low] + (values[high] - values[low]) * (position - low))
+def percentiles(values):
+    if not values:
+        return None
+    values = sorted(values)
+    position = 0.95 * (len(values) - 1)
+    low = int(position)
+    high = min(low + 1, len(values) - 1)
+    return dict(p50=statistics.median(values),
+                p95=values[low] + (values[high] - values[low]) * (position - low))
 
+
+def phase_means(before, after):
+    def aggregate(data, metric):
+        values = []
+        for suffix in ('sum', 'count'):
+            pattern = rf'^vllm:{metric}_{suffix}(?:\{{[^\n]*\}})?\s+([^\s]+)'
+            entries = re.findall(pattern, data, flags=re.M)
+            values.append(sum(map(float, entries)) if entries else None)
+        return values
+
+    result = {}
+    for metric in ('request_queue_time_seconds', 'request_prefill_time_seconds', 'request_decode_time_seconds'):
+        a, b = aggregate(before, metric), aggregate(after, metric)
+        if None in a + b or b[1] <= a[1] or b[0] < a[0]:
+            result[metric] = None
+        else:
+            count = b[1] - a[1]
+            result[metric] = dict(observations=count, mean_ms=1000 * (b[0] - a[0]) / count)
+    return result
+
+
+def summary(rows, duration_ms):
     ttfts = [row['chunks'][0]['ms'] for row in rows]
     tpots = [(row['chunks'][-1]['ms'] - row['chunks'][0]['ms']) / (len(row['output_token_ids']) - 1)
              for row in rows if len(row['output_token_ids']) > 1]

@@ -14,10 +14,12 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
-from bench_serving_stream import WORKLOADS, make_requests, summarize_shapes, summary
+from bench_serving_stream import WORKLOADS, make_requests, phase_means, summarize_shapes, summary
 from bench_serving_injection import GATE_TOKENS, WINDOW_TOKENS, align_trace, long_requests
 from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_arms, trial_metrics
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
+from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED as FIXED_RATE_SEED
+from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, patch_scheduler
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
 
@@ -104,30 +106,6 @@ def analyze_trace(events):
                                    overlapping_host_sync=overlaps(syncs, left, right))
                               for left, right in sorted(gaps, key=lambda g: g[1] - g[0], reverse=True)[:8]],
                 caveat='First to last recorded GPU event, not hardware SM utilization. CPU overlap is association only.')
-
-
-PHASE_METRICS = ('request_queue_time_seconds', 'request_prefill_time_seconds',
-                 'request_decode_time_seconds')
-
-
-def phase_means(before, after):
-    def aggregate(data, metric):
-        values = []
-        for suffix in ('sum', 'count'):
-            pattern = rf'^vllm:{metric}_{suffix}(?:\{{[^\n]*\}})?\s+([^\s]+)'
-            entries = re.findall(pattern, data, flags=re.M)
-            values.append(sum(map(float, entries)) if entries else None)
-        return values
-
-    result = {}
-    for metric in PHASE_METRICS:
-        a, b = aggregate(before, metric), aggregate(after, metric)
-        if None in a + b or b[1] <= a[1] or b[0] < a[0]:
-            result[metric] = None
-        else:
-            count = b[1] - a[1]
-            result[metric] = dict(observations=count, mean_ms=1000 * (b[0] - a[0]) / count)
-    return result
 
 
 def compare_stream_gaps(rows, threshold_ms=50):
@@ -432,6 +410,71 @@ def audit_decode_drift(z, report, files_verified):
     return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **drift)
 
 
+def audit_fixed_rate(z, report, files_verified):
+    matrix = report['fixed_rate']
+    count = 10 if report['smoke'] else REQUESTS_PER_RATE
+    require(matrix['requests_per_rate'] == count, 'Incorrect fixed-rate sample size')
+    require(set(matrix['arms']) == {arm for arm, _ in ARMS}, 'Unexpected fixed-rate arms')
+    upstream = z.read('upstream_scheduler.py')
+    policy = report['kv_policy']
+    require(policy['base_sha256'] == hashlib.sha256(upstream).hexdigest() == PINNED_SCHEDULER_SHA256,
+            'Fixed-rate base Scheduler differs')
+    require(policy['shared_work_budget'] == SHARED_WORK_BUDGET, 'Fixed-rate shared budget differs')
+    for shared, field in ((True, 'patched_sha256'), (False, 'control_sha256')):
+        require(hashlib.sha256(patch_scheduler(upstream, shared).encode()).hexdigest() == policy[field],
+                f'Fixed-rate Scheduler hash mismatch: {field}')
+
+    commands, tokens, phase_metrics = {}, {}, {}
+    for arm, _ in ARMS:
+        log = z.read(f'{arm}/server.log')
+        role = 'candidate' if arm == 'B' else 'control'
+        markers = [line for line in log.splitlines() if b'KV_PREFILL_POLICY_MODULE ' in line]
+        require(markers and all(f'/{role}/python_overlay/'.encode() in line for line in markers),
+                f'{arm}: loaded the wrong Scheduler overlay')
+        command = json.loads(z.read(f'{arm}/command.json'))
+        require(command[command.index('--long-prefill-token-threshold') + 1] == '512', f'{arm}: wrong cap')
+        for flag in ('--port', '--profiler-config'):
+            command[command.index(flag) + 1] = '<arm-specific>'
+        commands[arm] = command
+        require(set(matrix['arms'][arm]) == {str(rate) for rate in RATES}, f'{arm}: unexpected offered rates')
+        tokens[arm], phase_metrics[arm] = {}, {}
+        for rate in RATES:
+            tag = f'{arm}/rate-{rate}'
+            rows = json.loads(z.read(tag + '.json'))
+            expected = arrival_schedule(rate, count, FIXED_RATE_SEED + rate)
+            require(len(rows) == count, f'{tag}: incorrect request count')
+            for row, scheduled in zip(rows, expected, strict=True):
+                require(all(row[key] == value for key, value in scheduled.items()), f'{tag}: workload drift')
+                chunks = row['chunks']
+                times = [c['ms'] for c in chunks]
+                require(times and times == sorted(times) and 0 < times[0] <= times[-1] <= row['e2e_ms']
+                        and row['started_ms'] >= row['planned_ms'] - 0.001, f'{tag}: invalid timing')
+                usage = row['usage']
+                length = scheduled['output_length']
+                require(row['finish_reason'] == 'length' and len(row['output_token_ids']) == length
+                        and sum(c['tokens'] for c in chunks) == length
+                        and usage['prompt_tokens'] == len(row['prompt']) and usage['completion_tokens'] == length
+                        and (usage.get('prompt_tokens_details') or {}).get('cached_tokens') in (None, 0),
+                        f'{tag}: invalid token counts or cache hit')
+            phases = phase_means(z.read(tag + '-before.prom').decode(), z.read(tag + '-after.prom').decode())
+            queue = phases['request_queue_time_seconds']
+            require(queue and queue['observations'] == count, f'{tag}: unexpected queue histogram sample size')
+            require(fixed_rate_summary(rows, rate, queue) == matrix['arms'][arm][str(rate)],
+                    f'{tag}: metrics differ')
+            tokens[arm][rate] = [row['output_token_ids'] for row in rows]
+            phase_metrics[arm][str(rate)] = phases
+    require(commands['A1'] == commands['B'] == commands['A2'], 'Fixed-rate server flags differ')
+
+    output_drift = {}
+    for rate in RATES:
+        output_drift[str(rate)] = {}
+        for ref, trial in (('A1', 'A2'), ('A1', 'B'), ('A2', 'B')):
+            pairs = zip(tokens[ref][rate], tokens[trial][rate], strict=True)
+            output_drift[str(rate)][f'{ref}_vs_{trial}'] = [i for i, (a, b) in enumerate(pairs) if a != b]
+    return dict(status='PASS', smoke=report['smoke'], files_verified=files_verified,
+                **matrix, server_phases=phase_metrics, exact_output_mismatch_indices=output_drift)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -445,6 +488,8 @@ def audit(archive):
                 'Source is not the recorded baseline')
         if 'decode_drift' in report:
             return audit_decode_drift(z, report, len(manifest))
+        if 'fixed_rate' in report:
+            return audit_fixed_rate(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:
