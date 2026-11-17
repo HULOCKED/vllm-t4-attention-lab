@@ -1,0 +1,594 @@
+{
+  "status": "PASS",
+  "smoke": false,
+  "files_verified": 39,
+  "target_index": 77,
+  "output_ordinal": 12,
+  "arms": {
+    "A1": [
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 7,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 4,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 7,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 4,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": true,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": -2.9274837970733643,
+          "12": -2.9196712970733643
+        },
+        "logprob_11_minus_12": -0.0078125
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 7,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 4,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": true,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 11,
+        "batch_size": 7,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 4,
+        "candidate_logprobs": {
+          "11": -2.920691728591919,
+          "12": -2.920691728591919
+        },
+        "logprob_11_minus_12": 0.0
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      }
+    ],
+    "B": [
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 11,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 7,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 4,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": true,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": -2.9282524585723877,
+          "12": -2.9204399585723877
+        },
+        "logprob_11_minus_12": -0.0078125
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 11,
+        "batch_size": 5,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 2,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": true,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 5,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 2,
+        "candidate_logprobs": {
+          "11": -2.927417278289795,
+          "12": -2.919604778289795
+        },
+        "logprob_11_minus_12": -0.0078125
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 5,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 2,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      }
+    ],
+    "A2": [
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 7,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 4,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": true,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": -2.925821542739868,
+          "12": -2.918009042739868
+        },
+        "logprob_11_minus_12": -0.0078125
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      },
+      {
+        "scored": true,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 11,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": -2.9211714267730713,
+          "12": -2.9211714267730713
+        },
+        "logprob_11_minus_12": 0.0
+      },
+      {
+        "scored": false,
+        "prefix": [
+          60,
+          323,
+          319,
+          364,
+          82,
+          13,
+          220,
+          16,
+          24,
+          24,
+          24
+        ],
+        "token_id": 12,
+        "batch_size": 6,
+        "scheduled_tokens": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "row_index": 3,
+        "candidate_logprobs": {
+          "11": null,
+          "12": null
+        },
+        "logprob_11_minus_12": null
+      }
+    ]
+  }
+}
