@@ -25,6 +25,7 @@ from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, patch_scheduler, trace_drift_step
 from run_serving_stage1 import BASE_SOURCE_SHA256, COMMIT
+from greedy_sampler_policy import ARGMAX_SHA256, SAMPLER_SHA256, patch_argmax, patch_sampler
 
 
 def require(condition, message):
@@ -574,6 +575,59 @@ def audit_decode_gaps(z, report, files_verified):
                 exact_output_mismatch_indices=mismatches, graph_off_gap_split_us=graph_off)
 
 
+def audit_greedy_sampler(z, report, files_verified):
+    trial = report['greedy_sampler']
+    source = z.read('upstream_gpu_sampler.py')
+    require(hashlib.sha256(source).hexdigest() == trial['base_sha256'] == SAMPLER_SHA256,
+            'Unexpected GPU Sampler baseline')
+    require(hashlib.sha256(patch_sampler(source).encode()).hexdigest() == trial['patched_sha256'],
+            'Greedy sampler patch differs')
+    helper = z.read('upstream_greedy_argmax.py')
+    require(hashlib.sha256(helper).hexdigest() == trial['argmax_base_sha256'] == ARGMAX_SHA256
+            and hashlib.sha256(patch_argmax(helper).encode()).hexdigest() == trial['argmax_patched_sha256'],
+            'Greedy argmax helper differs')
+    cases = json.loads(z.read('kernel-correctness.json'))
+    expected = {(dtype, rows, vocab, edge) for dtype in ('torch.float16', 'torch.float32', 'torch.bfloat16')
+                for rows, vocab in ((1, 4096), (3, 4097), (1, 151936), (8, 151936))
+                for edge in ('random', 'ties', 'masked', 'nan', 'all_masked')}
+    require(len(cases) == len(expected) and
+            {(c['dtype'], c['rows'], c['vocab'], c['edge']) for c in cases} == expected, 'Kernel cases incomplete')
+    commands, outputs, trace_metrics = {}, {}, {}
+    require(set(trial['arms']) == {'A1', 'B', 'A2'}, 'Missing greedy comparison arm')
+    for arm in ('A1', 'B', 'A2'):
+        log = z.read(f'{arm}/server.log').decode()
+        require(('GREEDY_SAMPLER_FASTPATH ' in log) == (arm == 'B'), f'{arm}: unexpected fastpath provenance')
+        require("'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE:" in log, f'{arm}: CUDA Graph mode changed')
+        command = json.loads(z.read(f'{arm}/command.json'))
+        for flag in ('--port', '--profiler-config'):
+            command[command.index(flag) + 1] = '<arm-specific>'
+        commands[arm] = command
+        for phase, count in (('timing', 2 if report['smoke'] else 24), ('profile', 1)):
+            data = json.loads(z.read(f'{arm}/{phase}.json'))
+            rows = data['requests']
+            require(len(rows) == count and data['concurrency_limit'] == 1 and data['seed'] == DECODE_GAP_SEED,
+                    f'{arm}/{phase}: wrong workload')
+            for row, scheduled in zip(rows, make_requests('decode_c1', count, DECODE_GAP_SEED), strict=True):
+                require(all(row[k] == v for k, v in scheduled.items()) and row['finish_reason'] == 'length'
+                        and len(row['output_token_ids']) == sum(c['tokens'] for c in row['chunks']) == 64,
+                        f'{arm}/{phase}: response mismatch')
+            require(summary(rows, data['summary']['duration_ms']) == data['summary'], f'{arm}/{phase}: metrics differ')
+            if phase == 'timing':
+                require(data['summary'] == trial['arms'][arm]['timing'], f'{arm}: published metrics differ')
+                outputs[arm] = [r['output_token_ids'] for r in rows]
+        rank0 = [n for n in trial['arms'][arm]['traces'] if n.startswith(f'{arm}/trace/rank0.')]
+        require(len(rank0) == 1, f'{arm}: missing GPU trace')
+        events = read_json(z.read(rank0[0]))['traceEvents']
+        trace_metrics[arm] = analyze_trace(events)
+        trace_metrics[arm]['sampling_kernel_counts'] = dict(Counter(e['name'] for e in events
+            if e.get('cat') == 'kernel' and any(name in e['name'] for name in ('gumbel', '_argmax_partial', '_argmax_finish'))))
+    require(commands['A1'] == commands['B'] == commands['A2'], 'Greedy server flags differ')
+    mismatches = {f'{a}_vs_{b}': [i for i, (x, y) in enumerate(zip(outputs[a], outputs[b], strict=True)) if x != y]
+                  for a, b in (('A1', 'A2'), ('A1', 'B'), ('A2', 'B'))}
+    return dict(status='PASS', files_verified=files_verified, smoke=report['smoke'], **trial,
+                kernel_cases=cases, exact_output_mismatch_indices=mismatches, diagnostics=trace_metrics)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -593,6 +647,8 @@ def audit(archive):
             return audit_fixed_rate_drift(z, report, len(manifest))
         if 'decode_gap_comparison' in report:
             return audit_decode_gaps(z, report, len(manifest))
+        if 'greedy_sampler' in report:
+            return audit_greedy_sampler(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:

@@ -27,6 +27,7 @@ from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GA
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED, fixed_rate_summary, replay_fixed_rate
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
 from kv_prefill_policy import PINNED_SCHEDULER_SHA256, SHARED_WORK_BUDGET, prepare_overlay
+from greedy_sampler_policy import ARGMAX_SHA256, SAMPLER_SHA256, prepare_sampler_overlay, validate_greedy_kernel
 
 COMMIT = 'be09292f0904ae594c5eeca401a926baefb90be5'
 BASE_SOURCE_SHA256 = 'c1cf2300c99f5dc1fb297d7e556620842ab53c64c5ecda4c6ba89fb8e16215da'
@@ -160,7 +161,7 @@ def serving_command(directory, port, cap=None):
 
 
 @contextmanager
-def serving(directory, port, command, python_overlay=None):
+def serving(directory, port, command, python_overlay=None, overlay_marker='KV_PREFILL_POLICY_MODULE'):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', port))
     (directory / 'trace').mkdir()
@@ -181,7 +182,7 @@ def serving(directory, port, command, python_overlay=None):
             yield
             if python_overlay:
                 log_text = server_log.read_text(encoding='utf-8', errors='replace')
-                if f'KV_PREFILL_POLICY_MODULE {python_overlay}' not in log_text:
+                if f'{overlay_marker} {python_overlay}' not in log_text:
                     raise RuntimeError('Engine did not execute the isolated Scheduler policy')
         except BaseException:
             print('\n'.join(server_log.read_text(encoding='utf-8', errors='replace').splitlines()[-22:]), flush=True)
@@ -350,6 +351,42 @@ def run_decode_gap_comparison(directory, first_port, smoke):
     return arms
 
 
+def run_greedy_comparison(directory, first_port, sampler, smoke):
+    result = {}
+    with TemporaryDirectory(prefix='greedy_sampler_') as temporary:
+        overlay, patch, sha = prepare_sampler_overlay(sampler, Path(temporary))
+        helper = overlay / 'vllm/v1/worker/gpu/sample/greedy_argmax.py'
+        helper_sha = digest(helper.read_bytes())
+        cases = validate_greedy_kernel(helper)
+        save_json(directory / 'kernel-correctness.json', cases)
+        print('GREEDY_KERNEL_VALIDATION', json.dumps(cases), flush=True)
+        (directory / 'greedy_sampler.patch').write_text(patch)
+        for i, (arm, _) in enumerate(DECODE_GAP_ARMS):
+            output = directory / arm
+            output.mkdir()
+            port = first_port + i
+            command = serving_command(output, port)
+            save_json(output / 'command.json', command)
+            print('GREEDY_ARM', arm, flush=True)
+            with serving(output, port, command, overlay if arm == 'B' else None,
+                         overlay_marker='GREEDY_SAMPLER_FASTPATH'):
+                run('decode_c1', 4, DECODE_GAP_SEED, port, 'greedy-warm')
+                timed = run('decode_c1', 2 if smoke else 24, DECODE_GAP_SEED, port, 'greedy-timed')
+                save_json(output / 'timing.json', timed)
+
+                def execute():
+                    save_json(output / 'profile.json', run('decode_c1', 1, DECODE_GAP_SEED, port, 'greedy-profile'))
+
+                traces = capture(port, output / 'trace', execute)
+            result[arm] = dict(timing=timed['summary'], traces=[p.relative_to(directory).as_posix() for p in traces])
+            print('GREEDY_RESULT', arm, json.dumps(result[arm]), flush=True)
+    if (digest(sampler.read_bytes()) != SAMPLER_SHA256 or
+            digest(sampler.with_name('greedy_argmax.py').read_bytes()) != ARGMAX_SHA256):
+        raise RuntimeError('Installed Sampler changed')
+    return dict(base_sha256=SAMPLER_SHA256, patched_sha256=sha, argmax_base_sha256=ARGMAX_SHA256,
+                argmax_patched_sha256=helper_sha, arms=result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, required=True)
@@ -363,6 +400,7 @@ def main():
     mode.add_argument('--compare-fixed-rate', action='store_true', help='Compare shared and per-request budgets at fixed arrival rates.')
     mode.add_argument('--diagnose-fixed-rate-drift', action='store_true', help='Replay request 77 and record its output step.')
     mode.add_argument('--compare-decode-gaps', action='store_true', help='Compare single-request Decode with CUDA Graph on and off.')
+    mode.add_argument('--compare-greedy-sampler', action='store_true', help='Compare all-greedy sampling fastpath with the default sampler.')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     args = parser.parse_args()
@@ -381,6 +419,8 @@ def main():
         prefix = 'kv_prefill_fixed_rate_drift'
     elif args.compare_decode_gaps:
         prefix = 'decode_gaps'
+    elif args.compare_greedy_sampler:
+        prefix = 'greedy_sampler'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -394,6 +434,7 @@ def main():
                         Path(__file__).with_name('bench_serving_chunk_cap.py'),
                         Path(__file__).with_name('bench_serving_decode_drift.py'),
                         Path(__file__).with_name('bench_serving_decode_gaps.py'),
+                        Path(__file__).with_name('greedy_sampler_policy.py'),
                         Path(__file__).with_name('bench_serving_fixed_rate.py'),
                         Path(__file__).with_name('kv_prefill_policy.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
@@ -424,6 +465,13 @@ def main():
             raise RuntimeError('Baseline requires the upstream, unmodified Attention source')
         save_json(directory / 'dependencies.json', sorted((d.metadata['Name'], d.version)
                   for d in distributions() if d.metadata['Name']))
+        if args.compare_greedy_sampler:
+            sampler = Path(installed.locate_file('vllm/v1/worker/gpu/sample/sampler.py'))
+            (directory / 'upstream_gpu_sampler.py').write_bytes(sampler.read_bytes())
+            (directory / 'upstream_greedy_argmax.py').write_bytes(sampler.with_name('greedy_argmax.py').read_bytes())
+            report['greedy_sampler'] = run_greedy_comparison(directory, args.port, sampler, args.smoke)
+            report['status'] = 'PASS'
+            return
         if args.compare_decode_gaps:
             report['decode_gap_comparison'] = run_decode_gap_comparison(directory, args.port, args.smoke)
             report['status'] = 'PASS'

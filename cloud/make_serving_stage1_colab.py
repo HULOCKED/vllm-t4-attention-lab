@@ -12,12 +12,13 @@ FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stre
          'benchmarks/bench_serving_injection.py', 'benchmarks/bench_serving_chunk_cap.py',
          'benchmarks/bench_serving_decode_drift.py', 'benchmarks/kv_prefill_policy.py',
          'benchmarks/bench_serving_fixed_rate.py', 'benchmarks/bench_serving_decode_gaps.py',
+         'benchmarks/greedy_sampler_policy.py',
          'benchmarks/run_serving_stage1.py')
 
 
 def build(smoke, inject_probe=False, compare_chunk_cap=False, compare_kv_prefill=False,
           diagnose_decode_drift=False, prefill_concurrency=1, shared_prefill_budget=False, compare_fixed_rate=False,
-          diagnose_fixed_rate_drift=False, compare_decode_gaps=False):
+          diagnose_fixed_rate_drift=False, compare_decode_gaps=False, compare_greedy_sampler=False):
     bundle = {}
     for name in FILES:
         data = (ROOT / name).read_bytes()
@@ -67,6 +68,8 @@ if {diagnose_fixed_rate_drift!r}:
     command.extend(['--diagnose-fixed-rate-drift', '--port', '8037'])
 if {compare_decode_gaps!r}:
     command.extend(['--compare-decode-gaps', '--port', '8040'])
+if {compare_greedy_sampler!r}:
+    command.extend(['--compare-greedy-sampler', '--port', '8043'])
 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 try:
     for line in process.stdout:
@@ -99,6 +102,7 @@ if __name__ == '__main__':
     mode.add_argument('--compare-fixed-rate', action='store_true')
     mode.add_argument('--diagnose-fixed-rate-drift', action='store_true')
     mode.add_argument('--compare-decode-gaps', action='store_true')
+    mode.add_argument('--compare-greedy-sampler', action='store_true')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
@@ -109,7 +113,8 @@ if __name__ == '__main__':
         parser.error('--shared-prefill-budget requires --compare-kv-prefill --prefill-concurrency 2')
     code = build(args.smoke, args.inject_probe, args.compare_chunk_cap, args.compare_kv_prefill,
                  args.diagnose_decode_drift, args.prefill_concurrency, args.shared_prefill_budget,
-                 args.compare_fixed_rate, args.diagnose_fixed_rate_drift, args.compare_decode_gaps)
+                 args.compare_fixed_rate, args.diagnose_fixed_rate_drift, args.compare_decode_gaps,
+                 args.compare_greedy_sampler)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(code, encoding='utf-8')
