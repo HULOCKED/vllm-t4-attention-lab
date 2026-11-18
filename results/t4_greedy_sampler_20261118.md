@@ -32,7 +32,7 @@ TPOT 相对两次 A 的均值降低约 0.79%，两次 A 自身相差约 2.70%。
 
 每次采样从 Gumbel、argmax、gather 三次启动变成 `_argmax_partial` 和 `_argmax_finish` 两次启动。采样链跨度按每个 token 的首个 kernel 开始到最后一个 kernel 结束计算，再对 64 个 token 求和。候选比两次对照的均值节省约 **0.82 ms/请求**，约占同一诊断 trace 中 0.4 秒 GPU 事件跨度的 **0.2%**。这个比例说明实际触发的采样改动只覆盖了一小部分服务时间。
 
-同一候选 trace 中，一个每次生成调用一次的 cuBLAS GEMV 共耗时 **85.47 ms**，约为 **1.34 ms/次**。CUDA correlation ID 将它关联至 `aten::linear → aten::matmul → aten::mm`。本轮未记录该算子的输入维度，具体是哪一层投影仍待带 shape 的 trace 确认。
+同一候选 trace 中，一个每次生成调用一次的 cuBLAS GEMV 共耗时 **85.47 ms**，约为 **1.34 ms/次**。CUDA correlation ID 将它关联至 `aten::linear → aten::matmul → aten::mm`。后续结合 kernel 网格、同流采样顺序和 vLLM 源码，将其归因到 Qwen 的全词表 `lm_head`。详见 [LM head 归因和受保护 INT8 筛选实验](local_3050ti_lm_head_screen_20261118.md)。
 
 第一版只允许 FP32/BF16，在服务计时后未出现候选激活标记，实验被判失败。该版产物为 `greedy_sampler_20261118_064707_070978_utc.zip`，SHA256 `71ad332e931466022a109c3255bdaf3d9bedd75faf8e352233b793b1cd29462a`。上表来自补齐 FP16 入口后的完整 A/B/A。
 

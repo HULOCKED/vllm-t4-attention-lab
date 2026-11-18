@@ -1,0 +1,70 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "torch": "2.7.1+cu118",
+  "triton": "3.3.1",
+  "seed": 42,
+  "real_weight": true,
+  "inputs": 256,
+  "input_source": "transformers_decode",
+  "transformers": "4.51.3",
+  "decode_prompts": 8,
+  "results": [
+    {
+      "block_rows": 8,
+      "inputs": 256,
+      "certified": 245,
+      "baseline_us": 1907.199986775716,
+      "screening_us": 1436.3306681315105,
+      "baseline_wall": {
+        "mean_us": 1828.6073007793834,
+        "p50_us": 1589.752500024133,
+        "p95_us": 2822.945999980675
+      },
+      "candidate_wall": {
+        "mean_us": 1663.5997226546185,
+        "p50_us": 1494.7359999837317,
+        "p95_us": 2757.0660000151292
+      },
+      "accept_us": 1628.0629475911458,
+      "fallback_us": 3547.101847330729
+    },
+    {
+      "block_rows": 16,
+      "inputs": 256,
+      "certified": 245,
+      "baseline_us": 1928.1237284342449,
+      "screening_us": 1387.9530588785808,
+      "baseline_wall": {
+        "mean_us": 1886.0531054687435,
+        "p50_us": 1653.352499971561,
+        "p95_us": 2645.5130000044846
+      },
+      "candidate_wall": {
+        "mean_us": 1946.6670078132076,
+        "p50_us": 1817.1939999831466,
+        "p95_us": 3381.8520000181707
+      },
+      "accept_us": 1655.1648457845051,
+      "fallback_us": 3515.6651814778647
+    },
+    {
+      "block_rows": 32,
+      "inputs": 256,
+      "certified": 245,
+      "baseline_us": 2019.225565592448,
+      "screening_us": 1348.2229868570964,
+      "baseline_wall": {
+        "mean_us": 1883.1107421881654,
+        "p50_us": 1572.2739999830537,
+        "p95_us": 3568.7209999650804
+      },
+      "candidate_wall": {
+        "mean_us": 1740.3912226567898,
+        "p50_us": 1550.3525000042373,
+        "p95_us": 3134.45300002968
+      },
+      "accept_us": 1493.4239705403645,
+      "fallback_us": 3495.592498779297
+    }
+  ]
+}
