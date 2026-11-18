@@ -41,6 +41,8 @@ RTX 3050 Ti Laptop 4 GiB、WSL、PyTorch 2.7.1+cu118、Triton 3.3.1。使用固�
 
 CUDA event 计时中，32 行配置的代表性快路径在两轮分别比对应基线耗时低 **26.0%** 和 **17.9%**，回退均约 **3.5 ms**。逐样本实际延迟的收益随轮次变化，第二轮所有配置的 P95 均上升。额外权重占用和需要主机同步才能决定是否回退，也增加了接入 vLLM CUDA Graph 的成本。本轮将方案停在原型，保留服务实现与此前验证的 Attention 优化。数据只覆盖该模型、此提示词集和本机单行投影，服务 TPOT 需要在完整端到端实验中单独验证。 [首轮 JSON](artifacts/lm_head_screen_20261118/qwen_decode_run1.json) · [复测 JSON](artifacts/lm_head_screen_20261118/qwen_decode_run2.json)
 
+后续用等大小读取对照验证了权重读取的代价，并实测了可捕获为 CUDA Graph 的 12 位无损表示。 [访存归因与无损原型](local_3050ti_lm_head_traffic_20261118.md)
+
 ### 复现
 
 准备 [Qwen 固定版本本地快照](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)，包含模型配置、分词器、生成配置和 `model.safetensors`。本轮 checkpoint SHA256 为 `fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe`。
