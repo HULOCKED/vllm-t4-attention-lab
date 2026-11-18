@@ -18,9 +18,14 @@ FILES = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_serving_stre
 
 def build(smoke, inject_probe=False, compare_chunk_cap=False, compare_kv_prefill=False,
           diagnose_decode_drift=False, prefill_concurrency=1, shared_prefill_budget=False, compare_fixed_rate=False,
-          diagnose_fixed_rate_drift=False, compare_decode_gaps=False, compare_greedy_sampler=False):
+          diagnose_fixed_rate_drift=False, compare_decode_gaps=False, compare_greedy_sampler=False,
+          compare_decode_lookup=False):
     bundle = {}
-    for name in FILES:
+    sources = FILES
+    if compare_decode_lookup:
+        sources += ('benchmarks/bench_serving_decode_lookup.py',
+                    'results/artifacts/decode_lookup_20261118/lookup_workload.json')
+    for name in sources:
         data = (ROOT / name).read_bytes()
         bundle[Path(name).name] = [base64.b64encode(data).decode(), hashlib.sha256(data).hexdigest()]
     return f'''# VLLM_SERVING_STAGE1_20261115 | smoke={smoke}
@@ -70,6 +75,8 @@ if {compare_decode_gaps!r}:
     command.extend(['--compare-decode-gaps', '--port', '8040'])
 if {compare_greedy_sampler!r}:
     command.extend(['--compare-greedy-sampler', '--port', '8043'])
+if {compare_decode_lookup!r}:
+    command.extend(['--compare-decode-lookup', str(root / 'lookup_workload.json'), '--port', '8046'])
 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 try:
     for line in process.stdout:
@@ -103,6 +110,7 @@ if __name__ == '__main__':
     mode.add_argument('--diagnose-fixed-rate-drift', action='store_true')
     mode.add_argument('--compare-decode-gaps', action='store_true')
     mode.add_argument('--compare-greedy-sampler', action='store_true')
+    mode.add_argument('--compare-decode-lookup', action='store_true')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
@@ -114,7 +122,7 @@ if __name__ == '__main__':
     code = build(args.smoke, args.inject_probe, args.compare_chunk_cap, args.compare_kv_prefill,
                  args.diagnose_decode_drift, args.prefill_concurrency, args.shared_prefill_budget,
                  args.compare_fixed_rate, args.diagnose_fixed_rate_drift, args.compare_decode_gaps,
-                 args.compare_greedy_sampler)
+                 args.compare_greedy_sampler, args.compare_decode_lookup)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(code, encoding='utf-8')

@@ -401,6 +401,8 @@ def main():
     mode.add_argument('--diagnose-fixed-rate-drift', action='store_true', help='Replay request 77 and record its output step.')
     mode.add_argument('--compare-decode-gaps', action='store_true', help='Compare single-request Decode with CUDA Graph on and off.')
     mode.add_argument('--compare-greedy-sampler', action='store_true', help='Compare all-greedy sampling fastpath with the default sampler.')
+    mode.add_argument('--compare-decode-lookup', type=Path, metavar='WORKLOAD',
+                      help='Compare n-gram lookup against the default Decode path.')
     parser.add_argument('--prefill-concurrency', type=int, choices=(1, 2), default=1)
     parser.add_argument('--shared-prefill-budget', action='store_true')
     args = parser.parse_args()
@@ -421,6 +423,8 @@ def main():
         prefix = 'decode_gaps'
     elif args.compare_greedy_sampler:
         prefix = 'greedy_sampler'
+    elif args.compare_decode_lookup:
+        prefix = 'decode_lookup'
     elif args.compare_chunk_cap:
         prefix = 'chunk_cap'
     elif args.inject_probe:
@@ -438,6 +442,9 @@ def main():
                         Path(__file__).with_name('bench_serving_fixed_rate.py'),
                         Path(__file__).with_name('kv_prefill_policy.py')):
         (directory / source_file.name).write_bytes(source_file.read_bytes())
+    if args.compare_decode_lookup:
+        name = 'bench_serving_decode_lookup.py'
+        (directory / name).write_bytes(Path(__file__).with_name(name).read_bytes())
     report = dict(status='RUNNING', model=MODEL, revision=REVISION, commit=COMMIT,
                   smoke=args.smoke, benchmark_cases=[], profile_cases={})
     source = None
@@ -465,6 +472,14 @@ def main():
             raise RuntimeError('Baseline requires the upstream, unmodified Attention source')
         save_json(directory / 'dependencies.json', sorted((d.metadata['Name'], d.version)
                   for d in distributions() if d.metadata['Name']))
+        if args.compare_decode_lookup:
+            from bench_serving_decode_lookup import run_lookup_comparison
+
+            report['decode_lookup'] = run_lookup_comparison(directory, args.port, args.compare_decode_lookup, args.smoke)
+            if not report['decode_lookup']['active_on_repetition_control']:
+                raise RuntimeError('No accepted draft tokens on the repetition control')
+            report['status'] = 'PASS' if report['decode_lookup']['outputs_identical'] else 'TOKEN_MISMATCH'
+            return
         if args.compare_greedy_sampler:
             sampler = Path(installed.locate_file('vllm/v1/worker/gpu/sample/sampler.py'))
             (directory / 'upstream_gpu_sampler.py').write_bytes(sampler.read_bytes())

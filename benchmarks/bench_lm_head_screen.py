@@ -150,6 +150,18 @@ def latency_summary(samples):
                 p95_us=sorted(samples)[math.ceil(0.95 * len(samples)) - 1])
 
 
+def load_qwen_weight(path):
+    with path.open('rb') as checkpoint:
+        header_size = int.from_bytes(checkpoint.read(8), 'little')
+        tensor = json.loads(checkpoint.read(header_size))['model.embed_tokens.weight']
+        if tensor['shape'] != [N, K] or tensor['dtype'] != 'BF16':
+            raise ValueError('Unexpected tied Qwen weight shape or dtype')
+        begin, end = tensor['data_offsets']
+        checkpoint.seek(8 + header_size + begin)
+        data = bytearray(checkpoint.read(end - begin))
+    return torch.frombuffer(data, dtype=torch.bfloat16).reshape(N, K).to(device='cuda', dtype=torch.float16)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', type=Path, help='Pinned Qwen safetensors checkpoint')
@@ -168,15 +180,7 @@ def main():
     torch.manual_seed(args.seed)
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     if args.model:
-        with args.model.open('rb') as checkpoint:
-            header_size = int.from_bytes(checkpoint.read(8), 'little')
-            tensor = json.loads(checkpoint.read(header_size))['model.embed_tokens.weight']
-            if tensor['shape'] != [N, K] or tensor['dtype'] != 'BF16':
-                raise ValueError('Unexpected tied Qwen weight shape or dtype')
-            begin, end = tensor['data_offsets']
-            checkpoint.seek(8 + header_size + begin)
-            data = bytearray(checkpoint.read(end - begin))
-            weight = torch.frombuffer(data, dtype=torch.bfloat16).reshape(N, K).to(device='cuda', dtype=torch.float16)
+        weight = load_qwen_weight(args.model)
     else:
         weight = torch.randn((N, K), dtype=torch.float16, device='cuda')
     transformers_version = None
