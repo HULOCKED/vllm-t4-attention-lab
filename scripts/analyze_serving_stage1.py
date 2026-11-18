@@ -575,6 +575,27 @@ def audit_decode_gaps(z, report, files_verified):
                 exact_output_mismatch_indices=mismatches, graph_off_gap_split_us=graph_off)
 
 
+def greedy_sampling_trace(events, optimized, expected_samples):
+    kernels = sorted((event for event in events if event.get('cat') == 'kernel'
+                      and event.get('ph') == 'X' and event.get('dur', 0) > 0), key=lambda event: event['ts'])
+    first, tail = ('_argmax_partial', ('_argmax_finish',)) if optimized else (
+        '_gumbel_sample_kernel', ('ArgMaxOps', 'scatter_gather'))
+    alternative = '_gumbel_sample_kernel' if optimized else '_argmax_partial'
+    require(not any(event['name'] == alternative for event in kernels), 'Unexpected alternate sampling kernel')
+    spans, activities = [], []
+    for index, event in enumerate(kernels):
+        if event['name'] != first:
+            continue
+        chain = kernels[index:index + len(tail) + 1]
+        require(len(chain) == len(tail) + 1 and all(name in step['name']
+                for name, step in zip(tail, chain[1:], strict=True)), 'Unexpected sampling kernel sequence')
+        spans.append(chain[-1]['ts'] + chain[-1]['dur'] - event['ts'])
+        activities.extend(step['dur'] for step in chain)
+    require(len(spans) == expected_samples, 'Wrong number of profiled samples')
+    return dict(samples=len(spans), kernels=len(activities), kernel_sum_us=round(sum(activities), 3),
+                gpu_span_sum_us=round(sum(spans), 3), median_gpu_span_us=round(statistics.median(spans), 3))
+
+
 def audit_greedy_sampler(z, report, files_verified):
     trial = report['greedy_sampler']
     source = z.read('upstream_gpu_sampler.py')
@@ -619,6 +640,7 @@ def audit_greedy_sampler(z, report, files_verified):
         require(len(rank0) == 1, f'{arm}: missing GPU trace')
         events = read_json(z.read(rank0[0]))['traceEvents']
         trace_metrics[arm] = analyze_trace(events)
+        trace_metrics[arm]['sampling_chain'] = greedy_sampling_trace(events, arm == 'B', len(rows[0]['output_token_ids']))
         trace_metrics[arm]['sampling_kernel_counts'] = dict(Counter(e['name'] for e in events
             if e.get('cat') == 'kernel' and any(name in e['name'] for name in ('gumbel', '_argmax_partial', '_argmax_finish'))))
     require(commands['A1'] == commands['B'] == commands['A2'], 'Greedy server flags differ')

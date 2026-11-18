@@ -1,0 +1,1103 @@
+{
+  "status": "PASS",
+  "files_verified": 39,
+  "smoke": false,
+  "base_sha256": "e075d808fedef4bad38b8cff574b74eb48a19d7e7f392b481f16692e98574b66",
+  "patched_sha256": "529f8d80b151d3a6f58f3fe72b237bb495ffb72de210fd660f2917cbff6bbc80",
+  "argmax_base_sha256": "6c2897be330b1de9a22257b192120d23bd69f84c085acee4ea346e4f98b778a5",
+  "argmax_patched_sha256": "04df3422e664e88373e49f822282a29a881ca46d9759127eb00169a09c1eae37",
+  "arms": {
+    "A1": {
+      "timing": {
+        "requests": 24,
+        "duration_ms": 9221.749363,
+        "req_s": 2.6025430810659516,
+        "output_tok_s": 166.5627571882209,
+        "ttft_ms": {
+          "p50": 30.794441,
+          "p95": 36.71957944999999
+        },
+        "tpot_ms": {
+          "p50": 5.5944594047619045,
+          "p95": 5.61503576984127
+        },
+        "stream_gap_ms": {
+          "p50": 5.629636999999995,
+          "p95": 6.8112753999999995
+        },
+        "e2e_ms": {
+          "p50": 383.358559,
+          "p95": 387.18521645000004
+        },
+        "multi_token_chunks": 0
+      },
+      "traces": [
+        "A1/trace/cb8808a779ce_9015.async_llm.1794985230666773774.pt.trace.json.gz",
+        "A1/trace/rank0.1794985231053504823.pt.trace.json.gz"
+      ]
+    },
+    "B": {
+      "timing": {
+        "requests": 24,
+        "duration_ms": 9352.28874,
+        "req_s": 2.566216748350736,
+        "output_tok_s": 164.2378718944471,
+        "ttft_ms": {
+          "p50": 32.926263500000005,
+          "p95": 43.42559609999999
+        },
+        "tpot_ms": {
+          "p50": 5.625225682539682,
+          "p95": 5.653511764285714
+        },
+        "stream_gap_ms": {
+          "p50": 5.6718924999999984,
+          "p95": 7.225101699999997
+        },
+        "e2e_ms": {
+          "p50": 387.3388795,
+          "p95": 400.00368565
+        },
+        "multi_token_chunks": 0
+      },
+      "traces": [
+        "B/trace/cb8808a779ce_9443.async_llm.1794985301045831252.pt.trace.json.gz",
+        "B/trace/rank0.1794985301251871479.pt.trace.json.gz"
+      ]
+    },
+    "A2": {
+      "timing": {
+        "requests": 24,
+        "duration_ms": 9517.750906,
+        "req_s": 2.5216041307479875,
+        "output_tok_s": 161.3826643678712,
+        "ttft_ms": {
+          "p50": 30.6684165,
+          "p95": 45.72868995
+        },
+        "tpot_ms": {
+          "p50": 5.745750976190475,
+          "p95": 5.776708731746032
+        },
+        "stream_gap_ms": {
+          "p50": 5.794950000000014,
+          "p95": 7.393606549999987
+        },
+        "e2e_ms": {
+          "p50": 393.331073,
+          "p95": 405.8178968
+        },
+        "multi_token_chunks": 0
+      },
+      "traces": [
+        "A2/trace/cb8808a779ce_9859.async_llm.1794985371329502307.pt.trace.json.gz",
+        "A2/trace/rank0.1794985371535651964.pt.trace.json.gz"
+      ]
+    }
+  },
+  "kernel_cases": [
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "random",
+      "baseline_us": 28.430265161287355,
+      "candidate_us": 13.856752950917272
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "random",
+      "baseline_us": 17.556190512897,
+      "candidate_us": 10.970418579703155
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.float32",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 4096,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 3,
+      "vocab": 4097,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "random",
+      "baseline_us": 14.187162861141354,
+      "candidate_us": 8.422697666859213
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 1,
+      "vocab": 151936,
+      "edge": "all_masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "random"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "ties"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "masked"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "nan"
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "rows": 8,
+      "vocab": 151936,
+      "edge": "all_masked"
+    }
+  ],
+  "exact_output_mismatch_indices": {
+    "A1_vs_A2": [],
+    "A1_vs_B": [],
+    "A2_vs_B": []
+  },
+  "diagnostics": {
+    "A1": {
+      "status": "ok",
+      "span_us": 403372.239,
+      "gpu_event_union_us": 361513.73,
+      "gap_us": 41858.509,
+      "gpu_event_coverage_pct": 89.623,
+      "kernel_count": 19656,
+      "memory_event_count": 256,
+      "top_kernel_sum_us": [
+        [
+          "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+          135913.889
+        ],
+        [
+          "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+          85415.083
+        ],
+        [
+          "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+          60420.55
+        ],
+        [
+          "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+          20274.79
+        ],
+        [
+          "kernel_unified_attention",
+          14588.512
+        ],
+        [
+          "triton_per_fused_fused_add_rms_norm_2",
+          6604.082
+        ],
+        [
+          "triton_per_fused_fused_add_rms_norm_0",
+          5855.443
+        ],
+        [
+          "reduce_segments",
+          5285.259
+        ]
+      ],
+      "user_annotations": [
+        [
+          "execute_context_0(0)_generation_1(1)",
+          63
+        ],
+        [
+          "execute_context_0(0)_generation_0(0)",
+          2
+        ],
+        [
+          "execute_context_1(128)_generation_0(0)",
+          1
+        ]
+      ],
+      "gpu_step_annotation_spans": {
+        "execute_context_0(0)_generation_1(1)": {
+          "count": 63,
+          "min_us": 4085.807,
+          "p50_us": 4427.371,
+          "max_us": 5458.847
+        },
+        "execute_context_1(128)_generation_0(0)": {
+          "count": 1,
+          "min_us": 35844.202,
+          "p50_us": 35844.202,
+          "max_us": 35844.202
+        }
+      },
+      "host_launch_apis": {
+        "cuLaunchKernel": {
+          "count": 121,
+          "total_host_scope_us": 1140.465,
+          "median_host_scope_us": 8.035
+        },
+        "cuLaunchKernelEx": {
+          "count": 505,
+          "total_host_scope_us": 7623.291,
+          "median_host_scope_us": 13.233
+        },
+        "cudaGraphLaunch": {
+          "count": 63,
+          "total_host_scope_us": 34496.403,
+          "median_host_scope_us": 474.323
+        },
+        "cudaLaunchKernel": {
+          "count": 736,
+          "total_host_scope_us": 11319.423,
+          "median_host_scope_us": 13.437
+        },
+        "cudaLaunchKernelExC": {
+          "count": 24,
+          "total_host_scope_us": 220.907,
+          "median_host_scope_us": 6.559
+        }
+      },
+      "host_sync_apis": {
+        "cudaEventSynchronize": {
+          "count": 64,
+          "total_host_scope_us": 107477.795,
+          "median_host_scope_us": 1910.824
+        }
+      },
+      "longest_sync_scopes": [
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2764.58,
+          "gpu_active_overlap_us": 2572.932
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2320.604,
+          "gpu_active_overlap_us": 2254.332
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2278.848,
+          "gpu_active_overlap_us": 2215.979
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2257.861,
+          "gpu_active_overlap_us": 2190.884
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2231.308,
+          "gpu_active_overlap_us": 2163.983
+        }
+      ],
+      "largest_gaps": [
+        {
+          "offset_us": 2262.148,
+          "duration_us": 992.852,
+          "overlapping_host_launch": [
+            "cuLaunchKernel"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 34655.159,
+          "duration_us": 484.186,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 354.076,
+          "duration_us": 483.673,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 31850.073,
+          "duration_us": 416.027,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 19992.139,
+          "duration_us": 398.715,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 25445.096,
+          "duration_us": 385.691,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 21411.545,
+          "duration_us": 374.492,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 7018.346,
+          "duration_us": 373.883,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        }
+      ],
+      "caveat": "First to last recorded GPU event, not hardware SM utilization. CPU overlap is association only.",
+      "sampling_chain": {
+        "samples": 64,
+        "kernels": 192,
+        "kernel_sum_us": 1017.523,
+        "gpu_span_sum_us": 1182.039,
+        "median_gpu_span_us": 18.592
+      },
+      "sampling_kernel_counts": {
+        "_gumbel_sample_kernel": 64
+      }
+    },
+    "B": {
+      "status": "ok",
+      "span_us": 411235.463,
+      "gpu_event_union_us": 364534.846,
+      "gap_us": 46700.618,
+      "gpu_event_coverage_pct": 88.644,
+      "kernel_count": 19592,
+      "memory_event_count": 256,
+      "top_kernel_sum_us": [
+        [
+          "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+          136815.973
+        ],
+        [
+          "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+          85470.667
+        ],
+        [
+          "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+          60965.846
+        ],
+        [
+          "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+          20669.581
+        ],
+        [
+          "kernel_unified_attention",
+          15090.144
+        ],
+        [
+          "triton_per_fused_fused_add_rms_norm_2",
+          6833.858
+        ],
+        [
+          "triton_per_fused_fused_add_rms_norm_0",
+          6020.185
+        ],
+        [
+          "reduce_segments",
+          5509.968
+        ]
+      ],
+      "user_annotations": [
+        [
+          "execute_context_0(0)_generation_1(1)",
+          63
+        ],
+        [
+          "execute_context_0(0)_generation_0(0)",
+          2
+        ],
+        [
+          "execute_context_1(128)_generation_0(0)",
+          1
+        ]
+      ],
+      "gpu_step_annotation_spans": {
+        "execute_context_0(0)_generation_1(1)": {
+          "count": 63,
+          "min_us": 4078.999,
+          "p50_us": 4489.106,
+          "max_us": 5364.232
+        },
+        "execute_context_1(128)_generation_0(0)": {
+          "count": 1,
+          "min_us": 40951.275,
+          "p50_us": 40951.275,
+          "max_us": 40951.275
+        }
+      },
+      "host_launch_apis": {
+        "cuLaunchKernel": {
+          "count": 121,
+          "total_host_scope_us": 1377.803,
+          "median_host_scope_us": 8.808
+        },
+        "cuLaunchKernelEx": {
+          "count": 569,
+          "total_host_scope_us": 7451.559,
+          "median_host_scope_us": 12.415
+        },
+        "cudaGraphLaunch": {
+          "count": 63,
+          "total_host_scope_us": 32230.846,
+          "median_host_scope_us": 462.701
+        },
+        "cudaLaunchKernel": {
+          "count": 608,
+          "total_host_scope_us": 10071.788,
+          "median_host_scope_us": 14.948
+        },
+        "cudaLaunchKernelExC": {
+          "count": 24,
+          "total_host_scope_us": 193.044,
+          "median_host_scope_us": 6.499
+        }
+      },
+      "host_sync_apis": {
+        "cudaEventSynchronize": {
+          "count": 64,
+          "total_host_scope_us": 132076.75,
+          "median_host_scope_us": 2193.313
+        }
+      },
+      "longest_sync_scopes": [
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 5297.667,
+          "gpu_active_overlap_us": 5072.698
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2490.611,
+          "gpu_active_overlap_us": 2420.597
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2470.933,
+          "gpu_active_overlap_us": 2395.801
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2463.492,
+          "gpu_active_overlap_us": 2386.341
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2443.319,
+          "gpu_active_overlap_us": 2373.433
+        }
+      ],
+      "largest_gaps": [
+        {
+          "offset_us": 2930.017,
+          "duration_us": 1203.315,
+          "overlapping_host_launch": [
+            "cuLaunchKernel",
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 27583.288,
+          "duration_us": 742.232,
+          "overlapping_host_launch": [
+            "cuLaunchKernel"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 521.402,
+          "duration_us": 587.834,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 5154.345,
+          "duration_us": 546.074,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 30378.426,
+          "duration_us": 465.723,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 10838.092,
+          "duration_us": 455.931,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 4700.206,
+          "duration_us": 451.547,
+          "overlapping_host_launch": [
+            "cuLaunchKernel",
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 12523.13,
+          "duration_us": 450.235,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        }
+      ],
+      "caveat": "First to last recorded GPU event, not hardware SM utilization. CPU overlap is association only.",
+      "sampling_chain": {
+        "samples": 64,
+        "kernels": 128,
+        "kernel_sum_us": 355.071,
+        "gpu_span_sum_us": 406.653,
+        "median_gpu_span_us": 6.512
+      },
+      "sampling_kernel_counts": {
+        "_argmax_partial": 64,
+        "_argmax_finish": 64
+      }
+    },
+    "A2": {
+      "status": "ok",
+      "span_us": 411656.698,
+      "gpu_event_union_us": 370278.0,
+      "gap_us": 41378.697,
+      "gpu_event_coverage_pct": 89.948,
+      "kernel_count": 19656,
+      "memory_event_count": 256,
+      "top_kernel_sum_us": [
+        [
+          "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+          138020.01
+        ],
+        [
+          "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+          85681.667
+        ],
+        [
+          "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+          61654.847
+        ],
+        [
+          "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+          21171.667
+        ],
+        [
+          "kernel_unified_attention",
+          15716.782
+        ],
+        [
+          "triton_per_fused_fused_add_rms_norm_2",
+          7130.472
+        ],
+        [
+          "triton_per_fused_fused_add_rms_norm_0",
+          6306.813
+        ],
+        [
+          "reduce_segments",
+          5731.337
+        ]
+      ],
+      "user_annotations": [
+        [
+          "execute_context_0(0)_generation_1(1)",
+          63
+        ],
+        [
+          "execute_context_0(0)_generation_0(0)",
+          2
+        ],
+        [
+          "execute_context_1(128)_generation_0(0)",
+          1
+        ]
+      ],
+      "gpu_step_annotation_spans": {
+        "execute_context_0(0)_generation_1(1)": {
+          "count": 63,
+          "min_us": 4095.543,
+          "p50_us": 4581.01,
+          "max_us": 5461.097
+        },
+        "execute_context_1(128)_generation_0(0)": {
+          "count": 1,
+          "min_us": 34648.888,
+          "p50_us": 34648.888,
+          "max_us": 34648.888
+        }
+      },
+      "host_launch_apis": {
+        "cuLaunchKernel": {
+          "count": 121,
+          "total_host_scope_us": 1111.042,
+          "median_host_scope_us": 8.215
+        },
+        "cuLaunchKernelEx": {
+          "count": 505,
+          "total_host_scope_us": 6770.342,
+          "median_host_scope_us": 12.468
+        },
+        "cudaGraphLaunch": {
+          "count": 63,
+          "total_host_scope_us": 31489.422,
+          "median_host_scope_us": 450.805
+        },
+        "cudaLaunchKernel": {
+          "count": 736,
+          "total_host_scope_us": 11167.739,
+          "median_host_scope_us": 12.757
+        },
+        "cudaLaunchKernelExC": {
+          "count": 24,
+          "total_host_scope_us": 176.489,
+          "median_host_scope_us": 6.2
+        }
+      },
+      "host_sync_apis": {
+        "cudaEventSynchronize": {
+          "count": 64,
+          "total_host_scope_us": 138870.255,
+          "median_host_scope_us": 2312.135
+        }
+      },
+      "longest_sync_scopes": [
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 5371.317,
+          "gpu_active_overlap_us": 5122.908
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2550.105,
+          "gpu_active_overlap_us": 2469.852
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2510.691,
+          "gpu_active_overlap_us": 2436.803
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2504.162,
+          "gpu_active_overlap_us": 2428.196
+        },
+        {
+          "api": "cudaEventSynchronize",
+          "duration_us": 2488.188,
+          "gpu_active_overlap_us": 2411.516
+        }
+      ],
+      "largest_gaps": [
+        {
+          "offset_us": 2098.826,
+          "duration_us": 957.142,
+          "overlapping_host_launch": [
+            "cuLaunchKernel"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 7688.656,
+          "duration_us": 421.531,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 25887.41,
+          "duration_us": 411.708,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 28682.069,
+          "duration_us": 391.035,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 3676.633,
+          "duration_us": 380.54,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 11741.413,
+          "duration_us": 360.028,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 31202.714,
+          "duration_us": 355.804,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        },
+        {
+          "offset_us": 14243.595,
+          "duration_us": 343.261,
+          "overlapping_host_launch": [
+            "cuLaunchKernelEx"
+          ],
+          "overlapping_host_sync": []
+        }
+      ],
+      "caveat": "First to last recorded GPU event, not hardware SM utilization. CPU overlap is association only.",
+      "sampling_chain": {
+        "samples": 64,
+        "kernels": 192,
+        "kernel_sum_us": 1089.559,
+        "gpu_span_sum_us": 1269.427,
+        "median_gpu_span_us": 20.096
+      },
+      "sampling_kernel_counts": {
+        "_gumbel_sample_kernel": 64
+      }
+    }
+  }
+}

@@ -210,6 +210,8 @@ python benchmarks/run_serving_stage1.py --compare-decode-gaps --port 8040 --outp
 
 ## 开 Graph 默认路径的全贪心采样优化
 
+真机结果和原始 trace 见 [T4 全贪心采样优化报告](../results/t4_greedy_sampler_20261118.md)。
+
 默认路径在 temperature 全为 0 时仍调用 Gumbel 的三阶段归约。候选在应用 logits processors 之后，检查整个批次均为零温度、top-k 为全词表、top-p 为 1，并且 dtype、词表大小与布局适合框架已有的 `greedy_argmax`，随后直接调用该两阶段实现。返回同一份 processed logits，沿用后续 logprobs 和输出处理。
 
 实际服务的 logits 为 FP16。候选同时扩展已有 argmax 的 dtype 入口，kernel 读入后继续转 FP32 归约。测试覆盖 FP16/FP32/BF16、1/3/8 行、4096/4097/151936 词表，分别检查随机值、跨块并列、部分遮罩、NaN 和全遮罩。先对比原生采样输出，再测同一 T4、开启 Graph 的 A/B/A 服务。每组独立预热后测 24 个单路请求，并独立采集 trace 核对采样 kernel 是否切换。原版 site-packages 保留，B 使用独立源码 overlay。
