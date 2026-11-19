@@ -1,0 +1,48 @@
+{
+  "A1": {
+    "3": {
+      "steps": 59,
+      "median_us": {
+        "step_us": 4402.546,
+        "gate_up_us": 1916.11,
+        "swiglu_us": 59.68,
+        "lm_head_us": 1125.284,
+        "ngram_us": 4.734999999999999
+      }
+    }
+  },
+  "B": {
+    "1": {
+      "steps": 35,
+      "median_us": {
+        "step_us": 4568.067,
+        "gate_up_us": 1931.53,
+        "swiglu_us": 69.50399999999999,
+        "lm_head_us": 1339.738,
+        "ngram_us": 5.792
+      }
+    },
+    "3": {
+      "steps": 26,
+      "median_us": {
+        "step_us": 4708.1745,
+        "gate_up_us": 1964.488,
+        "swiglu_us": 69.6305,
+        "lm_head_us": 1130.208,
+        "ngram_us": 5.5835
+      }
+    }
+  },
+  "A2": {
+    "3": {
+      "steps": 59,
+      "median_us": {
+        "step_us": 4594.81,
+        "gate_up_us": 1947.431,
+        "swiglu_us": 66.783,
+        "lm_head_us": 1127.486,
+        "ngram_us": 5.3759999999999994
+      }
+    }
+  }
+}
