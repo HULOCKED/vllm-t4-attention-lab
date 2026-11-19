@@ -61,8 +61,33 @@ python cloud/make_qwen_gate_up_colab.py --output dist/qwen_gate_up_swiglu_colab.
 
 相同 4 warps、split-K 1 时，三行的原布局耗时为 115.15–116.20 μs，重排后为 94.23–94.29 μs。单行的重排耗时为 93.96–94.56 μs，两阶段基线为 96.90–97.56 μs。候选与流式读的耗时接近，说明本机在这组输入上进一步提高算术效率的空间有限。流式读提供经验对照，DRAM 实际吞吐和缓存命中率仍需硬件计数器。 [原始数据](artifacts/gate_up_swiglu_20261119/local_cuda_mma.json)
 
-本机工具链编译的 `sm_75` PTX 中有 112 条静态 `mma.sync.aligned.m16n8k8` 指令，覆盖 28 个导出入口。SM86 已执行 GPU 验证，SM75 目前只有编译证据。T4 微基准将对比原生 `torch.mm + vLLM CUDA SwiGLU`，同时测量流式读，验证本机看到的变化能否迁移。T4 服务接入与整网时延待验证。 [SM75/SM86 PTX](artifacts/gate_up_swiglu_20261119/local_cuda_mma_ptx.zip)
+本机工具链编译的 `sm_75` PTX 中有 112 条静态 `mma.sync.aligned.m16n8k8` 指令，覆盖 28 个导出入口。 [本机 SM75/SM86 PTX](artifacts/gate_up_swiglu_20261119/local_cuda_mma_ptx.zip)
 
 ```bash
 python cloud/make_qwen_gate_up_colab.py --cuda-mma --output dist/qwen_gate_up_mma_colab.py
+```
+
+## T4 原生 CUDA 实测
+
+同一固定 wheel 和真实激活用 CUDA Graph 测得以下 P50，单位为 μs。CUDA 重排固定使用 8 warps、split-K 1。60 组输入与 `torch.mm` 加原生 vLLM SwiGLU 的参考比较，全部通过预设容差。该配置最大绝对差为 0.00390625。随结果导出的实际 SM75 PTX 含 112 条静态 MMA 指令。 [T4 原始计时和 PTX](artifacts/gate_up_swiglu_20261119/t4_cuda_mma.zip)
+
+| 层 | 输入行数 | 原生两阶段 | CUDA 重排 | 同体积流式读 | 耗时下降 |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 1 | 89.58 | 66.03 | 66.12 | 26.29% |
+| 12 | 1 | 81.26 | 66.26 | 66.10 | 18.45% |
+| 23 | 1 | 82.07 | 66.33 | 66.02 | 19.18% |
+| 0 | 3 | 83.16 | 67.02 | 65.79 | 19.40% |
+| 12 | 3 | 83.56 | 67.16 | 65.96 | 19.63% |
+| 23 | 3 | 83.80 | 67.21 | 65.87 | 19.80% |
+
+第 0 层单行基线的五轮样本横跨 81.52–110.20 μs。其余两层单行下降约 18%–19%，三行的结果更一致。保留原权重布局时，CUDA 中最快的配置也在约 95–98 μs。重排后接近同体积流式读取的耗时，说明访问布局是这条 CUDA 路径的关键性能因素。硬件实际 DRAM 吞吐仍没有计数器读数。
+
+## 服务验证
+
+服务候选通过临时 Python overlay 注入固定版本的 `Qwen2MLP`。融合分支只接收单行、连续、FP16 的 SM75 输入，在本实验的多 token 提示词和串行请求中对应单路 Decode。三臂固定为同一 `FULL_DECODE_ONLY` CUDA Graph 配置，关闭 `torch.compile` 并固定 512 MiB KV cache。实验比较两组串行请求的 TPOT、TTFT、完整生成 token ID 和单独采集的 GPU trace。trace 核对 B 是否执行八步共 192 次融合核，以及 A1/A2 是否保持 CUDA Graph replay 且没有融合核。两份权重布局同时驻留，候选增加约 399 MiB 权重显存。
+
+本机已验证补丁应用、CUDA Graph replay 数值和 trace 统计。T4 已验证算子，服务 A/B/A 尚未启动。
+
+```bash
+python cloud/make_qwen_mma_serving_colab.py --output dist/qwen_mma_serving_colab.py
 ```
