@@ -1,6 +1,7 @@
 """Read GPU/CPU activity from a Kineto trace and audit stage-1 serving archives."""
 
 import argparse
+from bisect import bisect_left
 from collections import Counter, defaultdict
 import gzip
 import hashlib
@@ -713,6 +714,18 @@ def audit_decode_lookup(z, report, files_verified):
             diagnostics[arm + trace_type] = dict(graph_launches=sum(e.get('name') == 'cudaGraphLaunch' for e in events),
                 ngram_kernels=dict(Counter(e['name'] for e in events if e.get('cat') == 'kernel' and '_ngram_' in e['name'])),
                 steps=gpu_step_spans(events))
+            if gated:
+                graph_kernels = sorted(e['ts'] for e in events if e.get('cat') == 'kernel' and e['args'].get('graph id', 0))
+                by_width = Counter()
+                for step in events:
+                    if step.get('cat') != 'gpu_user_annotation' or not re.fullmatch(
+                        r'execute_context_0\(0\)_generation_1\(\d+\)', step['name']
+                    ):
+                        continue
+                    index = bisect_left(graph_kernels, step['ts'])
+                    if index < len(graph_kernels) and graph_kernels[index] < step['ts'] + step['dur']:
+                        by_width[step['name']] += 1
+                diagnostics[arm + trace_type]['graph_replay_steps_by_annotation'] = dict(by_width)
     require(commands['A1'] == commands['B'] == commands['A2'], 'Server flags differ beyond speculation')
     require(groups['B']['repetition_control']['counters']['num_accepted_tokens'] > 0
             and trial['active_on_repetition_control'], 'Candidate was not active on repetition control')
