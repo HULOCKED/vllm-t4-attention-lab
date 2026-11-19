@@ -20,7 +20,8 @@ from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_a
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
 from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GAP_SEED
 from bench_serving_decode_gaps import decode_timeline, graph_off_gap_split
-from bench_serving_decode_lookup import SPEC_CONFIG, first_difference, spec_counts, workload as lookup_workload
+from bench_serving_decode_lookup import GATE_SPEC_CONFIG, SPEC_CONFIG, first_difference, spec_counts, workload as lookup_workload
+from decode_lookup_gate import SOURCE_SHA256 as LOOKUP_SCHED_SHA256, patch_async_scheduler
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED as FIXED_RATE_SEED
 from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
@@ -652,19 +653,31 @@ def audit_greedy_sampler(z, report, files_verified):
 
 
 def audit_decode_lookup(z, report, files_verified):
-    trial = report['decode_lookup']
-    require(trial['spec_config'] == SPEC_CONFIG, 'Unexpected n-gram settings')
+    gated = 'decode_lookup_gate' in report
+    trial = report['decode_lookup_gate' if gated else 'decode_lookup']
+    settings = GATE_SPEC_CONFIG if gated else SPEC_CONFIG
+    require(trial['spec_config'] == settings, 'Unexpected n-gram settings')
+    if gated:
+        original = z.read('upstream_async_scheduler.py')
+        source = report['gate_source']
+        require(hashlib.sha256(original).hexdigest() == source['original_sha256'] == LOOKUP_SCHED_SHA256,
+                'Wrong original async Scheduler')
+        require(hashlib.sha256(patch_async_scheduler(original).encode()).hexdigest() == source['modified_sha256'],
+                'Gate Scheduler differs')
     path = Path(__file__).resolve().parents[1] / 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
     workload = json.loads(z.read('workload.json'))
     require(workload == lookup_workload(path, report['smoke']), 'Wrong frozen workload')
     commands, baseline, groups, diagnostics = {}, {}, {}, {}
     for arm in ('A1', 'B', 'A2'):
         command = json.loads(z.read(f'{arm}/command.json'))
-        require(('--speculative-config' in command) == (arm == 'B'), f'{arm}: wrong speculation flag')
-        if arm == 'B':
+        require(('--speculative-config' in command) == (gated or arm == 'B'), f'{arm}: wrong speculation flag')
+        if gated or arm == 'B':
             i = command.index('--speculative-config')
-            require(json.loads(command[i + 1]) == SPEC_CONFIG, 'Wrong candidate command')
+            require(json.loads(command[i + 1]) == settings, 'Wrong candidate command')
             del command[i:i + 2]
+        if gated:
+            require((b'LOOKUP_GATE_MODULE ' in z.read(f'{arm}/server.log')) == (arm == 'B'),
+                    f'{arm}: gate overlay provenance')
         for flag in ('--port', '--profiler-config'):
             command[command.index(flag) + 1] = '<arm-specific>'
         commands[arm] = command
@@ -687,25 +700,39 @@ def audit_decode_lookup(z, report, files_verified):
             counters = {name: after[name] - before[name] for name in before}
             require(0 <= counters['num_accepted_tokens'] <= counters['num_draft_tokens']
                     and 0 <= counters['num_drafts'] <= counters['num_draft_tokens'], f'{arm}/{group}: counters')
-            require(arm == 'B' or not any(counters.values()), f'{arm}/{group}: unexpected speculation')
+            require(gated or arm == 'B' or not any(counters.values()), f'{arm}/{group}: unexpected speculation')
             recalculated = dict(summary=summary(rows, item['summary']['duration_ms']), counters=counters,
                                 first_mismatch_token=mismatches)
             require(recalculated == item == trial['arms'][arm][group], f'{arm}/{group}: report mismatch')
             groups[arm][group] = recalculated
-        traces = json.loads(z.read(f'{arm}/trace-files.json'))
-        rank0 = [name for name in traces if name.startswith('trace/rank0.')]
-        require(len(rank0) == 1, f'{arm}: missing GPU trace')
-        events = read_json(z.read(f'{arm}/{rank0[0]}'))['traceEvents']
-        diagnostics[arm] = dict(graph_launches=sum(e.get('name') == 'cudaGraphLaunch' for e in events),
-                                ngram_kernels=dict(Counter(e['name'] for e in events if e.get('cat') == 'kernel'
-                                                          and '_ngram_' in e['name'])), steps=gpu_step_spans(events))
+        for trace_type in ('', '-general') if gated else ('',):
+            traces = json.loads(z.read(f'{arm}/trace{trace_type}-files.json'))
+            rank0 = [name for name in traces if name.startswith('trace/rank0.')]
+            require(len(rank0) == 1, f'{arm}: missing GPU trace')
+            events = read_json(z.read(f'{arm}/{rank0[0]}'))['traceEvents']
+            diagnostics[arm + trace_type] = dict(graph_launches=sum(e.get('name') == 'cudaGraphLaunch' for e in events),
+                ngram_kernels=dict(Counter(e['name'] for e in events if e.get('cat') == 'kernel' and '_ngram_' in e['name'])),
+                steps=gpu_step_spans(events))
     require(commands['A1'] == commands['B'] == commands['A2'], 'Server flags differ beyond speculation')
     require(groups['B']['repetition_control']['counters']['num_accepted_tokens'] > 0
             and trial['active_on_repetition_control'], 'Candidate was not active on repetition control')
     identical = not any(g['first_mismatch_token'] for arm in groups.values() for g in arm.values())
     require(identical == trial['outputs_identical'] == (report['status'] == 'PASS'), 'Token verdict differs')
-    return dict(status='PASS', capture_status=report['status'], files_verified=files_verified,
-                smoke=report['smoke'], groups=groups, diagnostics=diagnostics, outputs_identical=identical)
+    result = dict(status='PASS', capture_status=report['status'], files_verified=files_verified,
+                  smoke=report['smoke'], groups=groups, diagnostics=diagnostics, outputs_identical=identical)
+    if gated and not report['smoke']:
+        plain_path = path.parents[1] / 'serving_decode_lookup_20261119/evidence.zip'
+        with zipfile.ZipFile(plain_path) as plain:
+            compared = {}
+            for group, requests in workload.items():
+                original_rows = json.loads(plain.read(f'A1/{group}.json'))['requests']
+                gated_rows = json.loads(z.read(f'B/{group}.json'))['requests']
+                require([r['prompt'] for r in original_rows] == [r['prompt'] for r in requests],
+                        f'{group}: plain baseline workload changed')
+                compared[group] = {i: mismatch for i, (a, b) in enumerate(zip(original_rows, gated_rows, strict=True))
+                                   if (mismatch := first_difference(a['output_token_ids'], b['output_token_ids'])) is not None}
+        result['gate_vs_prior_plain_first_mismatches'] = compared
+    return result
 
 
 def audit(archive):
@@ -717,7 +744,7 @@ def audit(archive):
             require(hashlib.sha256(z.read(name)).hexdigest() == sha, f'Hash mismatch: {name}')
         report = json.loads(z.read('report.json'))
         require(report['status'] == 'PASS' or
-                ('decode_lookup' in report and report['status'] == 'TOKEN_MISMATCH'),
+                (('decode_lookup' in report or 'decode_lookup_gate' in report) and report['status'] == 'TOKEN_MISMATCH'),
                 'Capture did not finish successfully')
         require(report['commit'] == COMMIT and report['baseline_source_sha256'] == BASE_SOURCE_SHA256,
                 'Source is not the recorded baseline')
@@ -731,7 +758,7 @@ def audit(archive):
             return audit_decode_gaps(z, report, len(manifest))
         if 'greedy_sampler' in report:
             return audit_greedy_sampler(z, report, len(manifest))
-        if 'decode_lookup' in report:
+        if 'decode_lookup' in report or 'decode_lookup_gate' in report:
             return audit_decode_lookup(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))

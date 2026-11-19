@@ -7,6 +7,7 @@ from bench_serving_stream import make_requests, send_request, summary
 
 
 SPEC_CONFIG = dict(method='ngram', prompt_lookup_min=2, prompt_lookup_max=5, num_speculative_tokens=2)
+GATE_SPEC_CONFIG = dict(SPEC_CONFIG, num_speculative_tokens_per_batch_size=[[1, 1, 2], [2, 8, 0]])
 METRICS = ('num_drafts', 'num_draft_tokens', 'num_accepted_tokens')
 
 
@@ -38,7 +39,7 @@ def first_difference(reference, candidate):
     return next((index for index, (a, b) in enumerate(zip(reference, candidate), 1) if a != b), None)
 
 
-def run_lookup_comparison(directory, port, path, smoke):
+def run_lookup_comparison(directory, port, path, smoke, gate_overlay=None):
     from run_serving_stage1 import capture, save_json, server_call, serving, serving_command
 
     groups = workload(path, smoke)
@@ -49,11 +50,14 @@ def run_lookup_comparison(directory, port, path, smoke):
         arm_dir = directory / arm
         arm_dir.mkdir()
         command = serving_command(arm_dir, port)
-        if arm == 'B':
+        if gate_overlay:
+            command.extend(['--speculative-config', json.dumps(GATE_SPEC_CONFIG), '--async-scheduling'])
+        elif arm == 'B':
             command.extend(['--speculative-config', json.dumps(SPEC_CONFIG)])
         save_json(arm_dir / 'command.json', command)
         print('LOOKUP_ARM', arm, flush=True)
-        with serving(arm_dir, port, command):
+        overlay = gate_overlay if arm == 'B' else None
+        with serving(arm_dir, port, command, python_overlay=overlay, overlay_marker='LOOKUP_GATE_MODULE'):
             for name, requests in groups.items():
                 for request in requests[:min(2, len(requests))]:
                     send_request(request, port, f'{arm}-warm-{name}', time.perf_counter_ns())
@@ -83,7 +87,24 @@ def run_lookup_comparison(directory, port, path, smoke):
             trace_paths = capture(port, arm_dir / 'trace', lambda: save_json(
                 arm_dir / 'profile.json', send_request(request, port, f'{arm}-profile', time.perf_counter_ns())))
             save_json(arm_dir / 'trace-files.json', [p.relative_to(arm_dir).as_posix() for p in trace_paths])
+            if gate_overlay:
+                request = groups['general'][1 if not smoke else 0]
+                general_trace = capture(port, arm_dir / 'trace', lambda: save_json(
+                    arm_dir / 'profile-general.json', send_request(request, port, f'{arm}-general-profile',
+                                                                  time.perf_counter_ns())))
+                save_json(arm_dir / 'trace-general-files.json',
+                          [p.relative_to(arm_dir).as_posix() for p in general_trace])
+                if not smoke:
+                    scores = {}
+                    for index in (1, 7):
+                        try:
+                            scores[index] = send_request(groups['general'][index], port, f'{arm}-scores',
+                                                         time.perf_counter_ns(), top_logprobs=8)
+                        except RuntimeError as error:
+                            scores[index] = dict(error=str(error))
+                    save_json(arm_dir / 'diagnostic-scores.json', scores)
     active = report['B']['repetition_control']['counters']['num_accepted_tokens'] > 0
     outputs_identical = all(not group['first_mismatch_token'] for arm in report.values() for group in arm.values())
-    return dict(spec_config=SPEC_CONFIG, active_on_repetition_control=active, outputs_identical=outputs_identical,
+    return dict(spec_config=GATE_SPEC_CONFIG if gate_overlay else SPEC_CONFIG,
+                active_on_repetition_control=active, outputs_identical=outputs_identical,
                 arms=report)

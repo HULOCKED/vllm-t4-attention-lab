@@ -1,0 +1,52 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "torch": "2.7.1+cu118",
+  "results": [
+    {
+      "index": 1,
+      "first_difference": 18,
+      "tokens": [
+        14777,
+        105053
+      ],
+      "drafts": [
+        101945,
+        101945
+      ],
+      "q1_logits": [
+        20.78125,
+        20.796875
+      ],
+      "q3_logits": [
+        20.796875,
+        20.796875
+      ],
+      "q1_winner": 105053,
+      "q3_winner": 14777,
+      "max_abs_logit_difference": 0.03125
+    },
+    {
+      "index": 7,
+      "first_difference": 10,
+      "tokens": [
+        382,
+        1447
+      ],
+      "drafts": [
+        553,
+        3019
+      ],
+      "q1_logits": [
+        25.1875,
+        25.1875
+      ],
+      "q3_logits": [
+        25.171875,
+        25.1875
+      ],
+      "q1_winner": 382,
+      "q3_winner": 1447,
+      "max_abs_logit_difference": 0.03515625
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 
@@ -50,15 +51,26 @@ def propose(history, min_n, max_n, draft_limit, gpu=False, skip_miss=False):
     return [history[-1]] * draft_limit if history and gpu and not skip_miss else []
 
 
-def replay(prompt, output, min_n, max_n, k, context_limit, gpu, skip_miss):
+def replay(prompt, output, min_n, max_n, k, context_limit, gpu, skip_miss, committed_lag=None):
     if not prompt or len(output) < 2 or len(prompt) + len(output) > context_limit:
         raise ValueError('Replay requires a nonempty prompt and at least two in-context output tokens')
     emitted = 1  # Prefill produces the first token in both paths.
     passes = Counter()
     counts = Counter()
+    if committed_lag is not None:
+        from decode_lookup_gate import has_recent_pair_match
+
+        committed_prefixes = [0]
+        request = SimpleNamespace()
     while emitted < len(output):
         remaining = context_limit - len(prompt) - emitted
-        draft = propose(prompt + output[:emitted], min_n, max_n, min(k, remaining), gpu, skip_miss)
+        admit = True
+        if committed_lag is not None:
+            committed_prefixes.append(emitted)
+            known = committed_prefixes[max(0, len(committed_prefixes) - 1 - committed_lag)]
+            request.all_token_ids = prompt + output[:known]
+            admit = has_recent_pair_match(request)
+        draft = propose(prompt + output[:emitted], min_n, max_n, min(k, remaining), gpu, skip_miss) if admit else []
         accepted = 0
         for guess, reference in zip(draft, output[emitted:]):
             if guess != reference:
@@ -93,6 +105,8 @@ def main():
     parser.add_argument('--member', default='A1/timing.json')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--context-limit', type=int, default=2048)
+    parser.add_argument('--committed-history-lag', type=int, choices=(0, 1, 2),
+                        help='Add the Scheduler gate replay with this many steps of lag')
     args = parser.parse_args()
     if args.capture_snapshot is not None:
         rows = capture_workload(args.capture_snapshot)
@@ -102,14 +116,18 @@ def main():
     if not rows:
         parser.error('empty replay input')
     scenarios = []
-    for proposer, k in (('cpu_v1', 2), ('cpu_v1', 4), ('gpu_v2', 2), ('gpu_v2', 4), ('gpu_v2_skip_miss', 2)):
+    configs = [('cpu_v1', 2), ('cpu_v1', 4), ('gpu_v2', 2), ('gpu_v2', 4), ('gpu_v2_skip_miss', 2)]
+    if args.committed_history_lag is not None:
+        configs.append(('gpu_v2_committed_gate', 2))
+    for proposer, k in configs:
         total = Counter()
         passes = Counter()
         groups = {}
         per_request = []
         for row in rows:
             counts, histogram = replay(row['prompt'], row['output_token_ids'], 2, 5, k, args.context_limit,
-                                       gpu=proposer != 'cpu_v1', skip_miss=proposer == 'gpu_v2_skip_miss')
+                                       gpu=proposer != 'cpu_v1', skip_miss=proposer == 'gpu_v2_skip_miss',
+                                       committed_lag=args.committed_history_lag if proposer == 'gpu_v2_committed_gate' else None)
             total.update(counts)
             passes.update(histogram)
             group = row.get('group', 'all')
@@ -123,6 +141,8 @@ def main():
         print(result['proposer'], k, dict(total), dict(sorted(passes.items())), flush=True)
     report = dict(source=str(args.archive or args.workload), member=args.member if args.archive else None,
                   context_limit=args.context_limit, scenarios=scenarios)
+    if args.committed_history_lag is not None:
+        report['committed_history_lag'] = args.committed_history_lag
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 
