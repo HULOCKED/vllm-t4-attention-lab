@@ -41,8 +41,28 @@ A1 的 gate/up 约占图内前向 **43.5%**。两种验证宽度的投影都需�
 
 从本次运行的 Triton JIT 缓存导出四份 `_dot_fused.ptx`，覆盖 1/3 行和两种权重布局。独立复核了原始文件哈希，四份 PTX 均为 `sm_75`，每份 **`mma.sync`、`wmma.mma` 均为 0**，均静态出现 **512 条 FP32 FMA**。固定 Triton 编译器在 T4 上把 FP16 `tl.dot` 降低到 FP32 FMA 路径，与此前 Attention 中已验证的 SM75 编译限制一致。这个 kernel 的 tile 在内部仍计算 16 行并 mask 写回；T4 上的 FMA 路径无法复用 Tensor Core 执行形状。静态指令证明编译选择，不代表动态指令数或硬件计数器。 [实际 PTX、TTGIR 和元数据](artifacts/gate_up_swiglu_20261119/t4_ptx.zip) · [此前 SM75 对照](t4_attention_codegen_20261103_summary.md)
 
-候选保留为实验，不集成到 T4 服务。后续如继续算子融合，应对照同一 T4 原生投影，采用能在 SM75 发出 Tensor Core 指令的实现。当前复现脚本仅执行算子微基准。
+Triton 候选保留为微基准。复现上述 T4 实验：
 
 ```bash
 python cloud/make_qwen_gate_up_colab.py --output dist/qwen_gate_up_swiglu_colab.py
+```
+
+## 原生 CUDA Tensor Core 路径
+
+用 NVRTC 编译 CUDA 原型，通过 `mma.sync.aligned.m16n8k8` 执行 FP16 投影并做 FP32 累加。每个 warp 把同一神经元的 gate 和 up 分配在同一个线程的累加寄存器上，融合 SwiGLU 后直接写输出。用原权重布局和一次性预重排布局对照。重排把同一个 K 分片的多个神经元权重放到相邻地址，使 warp 的读取更连续。一份重排权重为每层 16.625 MiB。当前实验保留原权重作参考，部署若同时保留两个布局，24 层会额外占用 399 MiB。 [原型](../kernels/qwen_swiglu_mma.cu) · [PTX MMA 指令与片段布局](https://docs.nvidia.com/cuda/archive/11.8.0/parallel-thread-execution/index.html#warp-level-matrix-instructions-mma)
+
+在本机 RTX 3050 Ti 上沿用三层真实权重、十条请求的 teacher-forced MLP 激活和相同误差容限。1/3 行各 30 组输入，14 个 CUDA 变体全部通过。每个配置做五轮 CUDA Graph 交错计时。下表固定使用原布局 8 warps、split-K 8 和重排布局 4 warps、split-K 1。同体积流式读取对照读取相同的重排权重，按块求和以保留实际读取。单位均为 μs。
+
+| 三行 / 层 | 两阶段基线 | CUDA 原布局 | CUDA 重排 | 同体积流式读 | 重排耗时下降 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 104.63 | 96.69 | 94.23 | 94.22 | 9.94% |
+| 12 | 104.90 | 96.97 | 94.29 | 94.28 | 10.11% |
+| 23 | 104.61 | 96.73 | 94.26 | 94.25 | 9.90% |
+
+相同 4 warps、split-K 1 时，三行的原布局耗时为 115.15–116.20 μs，重排后为 94.23–94.29 μs。单行的重排耗时为 93.96–94.56 μs，两阶段基线为 96.90–97.56 μs。候选与流式读的耗时接近，说明本机在这组输入上进一步提高算术效率的空间有限。流式读提供经验对照，DRAM 实际吞吐和缓存命中率仍需硬件计数器。 [原始数据](artifacts/gate_up_swiglu_20261119/local_cuda_mma.json)
+
+本机工具链编译的 `sm_75` PTX 中有 112 条静态 `mma.sync.aligned.m16n8k8` 指令，覆盖 28 个导出入口。SM86 已执行 GPU 验证，SM75 目前只有编译证据。T4 微基准将对比原生 `torch.mm + vLLM CUDA SwiGLU`，同时测量流式读，验证本机看到的变化能否迁移。T4 服务接入与整网时延待验证。 [SM75/SM86 PTX](artifacts/gate_up_swiglu_20261119/local_cuda_mma_ptx.zip)
+
+```bash
+python cloud/make_qwen_gate_up_colab.py --cuda-mma --output dist/qwen_gate_up_mma_colab.py
 ```
