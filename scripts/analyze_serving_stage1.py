@@ -20,6 +20,7 @@ from bench_serving_chunk_cap import ARMS, TRIAL_SEED, chunk_alignment, compare_a
 from bench_serving_decode_drift import CASES, SEED, TARGET, describe, early_steps, target_row
 from bench_serving_decode_gaps import ARMS as DECODE_GAP_ARMS, SEED as DECODE_GAP_SEED
 from bench_serving_decode_gaps import decode_timeline, graph_off_gap_split
+from bench_serving_decode_lookup import SPEC_CONFIG, first_difference, spec_counts, workload as lookup_workload
 from bench_serving_fixed_rate import RATES, REQUESTS_PER_RATE, SEED as FIXED_RATE_SEED
 from bench_serving_fixed_rate import arrival_schedule, fixed_rate_summary
 from bench_serving_fixed_rate import DRIFT_ORDINAL, DRIFT_RATE, DRIFT_TARGET, drift_observation, drift_target
@@ -650,6 +651,63 @@ def audit_greedy_sampler(z, report, files_verified):
                 kernel_cases=cases, exact_output_mismatch_indices=mismatches, diagnostics=trace_metrics)
 
 
+def audit_decode_lookup(z, report, files_verified):
+    trial = report['decode_lookup']
+    require(trial['spec_config'] == SPEC_CONFIG, 'Unexpected n-gram settings')
+    path = Path(__file__).resolve().parents[1] / 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
+    workload = json.loads(z.read('workload.json'))
+    require(workload == lookup_workload(path, report['smoke']), 'Wrong frozen workload')
+    commands, baseline, groups, diagnostics = {}, {}, {}, {}
+    for arm in ('A1', 'B', 'A2'):
+        command = json.loads(z.read(f'{arm}/command.json'))
+        require(('--speculative-config' in command) == (arm == 'B'), f'{arm}: wrong speculation flag')
+        if arm == 'B':
+            i = command.index('--speculative-config')
+            require(json.loads(command[i + 1]) == SPEC_CONFIG, 'Wrong candidate command')
+            del command[i:i + 2]
+        for flag in ('--port', '--profiler-config'):
+            command[command.index(flag) + 1] = '<arm-specific>'
+        commands[arm] = command
+        groups[arm] = {}
+        for group, expected in workload.items():
+            item = json.loads(z.read(f'{arm}/{group}.json'))
+            rows = item.pop('requests')
+            for row, request in zip(rows, expected, strict=True):
+                require(all(row[k] == v for k, v in request.items()), f'{arm}/{group}: different prompt')
+                require(row['finish_reason'] == 'length' and row['usage']['completion_tokens'] == 64
+                        and row['usage']['prompt_tokens'] == len(request['prompt'])
+                        and len(row['output_token_ids']) == sum(c['tokens'] for c in row['chunks']) == 64,
+                        f'{arm}/{group}: incorrect token counts')
+            ids = [r['output_token_ids'] for r in rows]
+            reference = baseline.setdefault(group, ids)
+            mismatches = {str(i): p for i, (a, b) in enumerate(zip(reference, ids, strict=True))
+                          if (p := first_difference(a, b)) is not None}
+            before = spec_counts(z.read(f'{arm}/{group}-before.prom'))
+            after = spec_counts(z.read(f'{arm}/{group}-after.prom'))
+            counters = {name: after[name] - before[name] for name in before}
+            require(0 <= counters['num_accepted_tokens'] <= counters['num_draft_tokens']
+                    and 0 <= counters['num_drafts'] <= counters['num_draft_tokens'], f'{arm}/{group}: counters')
+            require(arm == 'B' or not any(counters.values()), f'{arm}/{group}: unexpected speculation')
+            recalculated = dict(summary=summary(rows, item['summary']['duration_ms']), counters=counters,
+                                first_mismatch_token=mismatches)
+            require(recalculated == item == trial['arms'][arm][group], f'{arm}/{group}: report mismatch')
+            groups[arm][group] = recalculated
+        traces = json.loads(z.read(f'{arm}/trace-files.json'))
+        rank0 = [name for name in traces if name.startswith('trace/rank0.')]
+        require(len(rank0) == 1, f'{arm}: missing GPU trace')
+        events = read_json(z.read(f'{arm}/{rank0[0]}'))['traceEvents']
+        diagnostics[arm] = dict(graph_launches=sum(e.get('name') == 'cudaGraphLaunch' for e in events),
+                                ngram_kernels=dict(Counter(e['name'] for e in events if e.get('cat') == 'kernel'
+                                                          and '_ngram_' in e['name'])), steps=gpu_step_spans(events))
+    require(commands['A1'] == commands['B'] == commands['A2'], 'Server flags differ beyond speculation')
+    require(groups['B']['repetition_control']['counters']['num_accepted_tokens'] > 0
+            and trial['active_on_repetition_control'], 'Candidate was not active on repetition control')
+    identical = not any(g['first_mismatch_token'] for arm in groups.values() for g in arm.values())
+    require(identical == trial['outputs_identical'] == (report['status'] == 'PASS'), 'Token verdict differs')
+    return dict(status='PASS', capture_status=report['status'], files_verified=files_verified,
+                smoke=report['smoke'], groups=groups, diagnostics=diagnostics, outputs_identical=identical)
+
+
 def audit(archive):
     with zipfile.ZipFile(archive) as z:
         manifest = json.loads(z.read('manifest.json'))
@@ -658,7 +716,9 @@ def audit(archive):
         for name, sha in manifest.items():
             require(hashlib.sha256(z.read(name)).hexdigest() == sha, f'Hash mismatch: {name}')
         report = json.loads(z.read('report.json'))
-        require(report['status'] == 'PASS', 'Capture did not finish successfully')
+        require(report['status'] == 'PASS' or
+                ('decode_lookup' in report and report['status'] == 'TOKEN_MISMATCH'),
+                'Capture did not finish successfully')
         require(report['commit'] == COMMIT and report['baseline_source_sha256'] == BASE_SOURCE_SHA256,
                 'Source is not the recorded baseline')
         if 'decode_drift' in report:
@@ -671,6 +731,8 @@ def audit(archive):
             return audit_decode_gaps(z, report, len(manifest))
         if 'greedy_sampler' in report:
             return audit_greedy_sampler(z, report, len(manifest))
+        if 'decode_lookup' in report:
+            return audit_decode_lookup(z, report, len(manifest))
         if 'chunk_cap' in report:
             return audit_chunk_cap(z, report, len(manifest))
         if 'injection_probe' in report:
