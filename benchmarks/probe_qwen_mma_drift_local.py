@@ -1,0 +1,79 @@
+"""Compare Qwen logits with identical token histories on the local GPU."""
+
+import argparse
+import json
+from pathlib import Path
+from zipfile import ZipFile
+
+import torch
+import torch.nn.functional as F
+from transformers import AutoModelForCausalLM
+from bench_qwen_gate_up_native import NativeKernels, compile_cuda
+from qwen_mma_serving import DRIFT_CASES
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--model', type=Path, required=True)
+parser.add_argument('--archive', type=Path, required=True)
+parser.add_argument('--output', type=Path, required=True)
+args = parser.parse_args()
+
+torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
+device = torch.device("cuda")
+torch.empty(1, device=device)
+major, minor = torch.cuda.get_device_capability()
+kernel_source = Path(__file__).resolve().parents[1] / 'kernels/qwen_swiglu_mma.cu'
+kernels = NativeKernels(compile_cuda(kernel_source, f"sm_{major}{minor}")[0])
+model = AutoModelForCausalLM.from_pretrained(
+    args.model, local_files_only=True, torch_dtype=torch.float16, attn_implementation="sdpa",
+).eval().cuda()
+mode = "stock"
+
+def patch(mlp):
+    w = torch.cat((mlp.gate_proj.weight, mlp.up_proj.weight))
+    packed = w.reshape(2, 4864, 112, 8).permute(2, 0, 1, 3).contiguous()
+
+    def forward(x):
+        if mode == "mma" and x.shape == (1, 1, 896):
+            x = x.view(1, 896).contiguous()
+            y = x.new_empty((1, 4864))
+            kernels.operation(x, packed, y, 8, 1, "packed")()
+            return mlp.down_proj(y).unsqueeze(0)
+        gate, up = F.linear(x, w).chunk(2, dim=-1)
+        return mlp.down_proj(F.silu(gate) * up)
+
+    mlp.forward = forward
+
+def run(prompt, seed_tokens, route):
+    global mode
+    input_ids = lambda seq: torch.tensor([seq], device=device)
+    mode = "stock"
+    past = model.model(input_ids=input_ids(prompt), use_cache=True).past_key_values
+    for index, token in enumerate(seed_tokens):
+        use_mma = route == "mma" or (route == "last_mma" and index == len(seed_tokens) - 1)
+        mode = "mma" if use_mma else "stock"
+        result = model.model(input_ids=input_ids([token]), past_key_values=past, use_cache=True)
+        past = result.past_key_values
+    return model.lm_head(result.last_hidden_state[0, -1:])[0]
+
+def logits_summary(logits, ids):
+    values, indices = logits.float().topk(5)
+    return dict(top_ids=indices.tolist(), top_logits=values.tolist(), ab_logits=logits[ids].tolist(),
+                top_two_margin=float(values[0] - values[1]))
+
+report = dict(gpu=torch.cuda.get_device_name(), torch=torch.__version__, cases=[])
+with torch.inference_mode(), ZipFile(args.archive) as zip_file:
+    for layer in model.model.layers:
+        patch(layer.mlp)
+    for group, index, ordinal, a_id, b_id in DRIFT_CASES:
+        a,b=(json.loads(zip_file.read(f"{arm}/{group}.json"))["requests"][index] for arm in ("A1","B"))
+        ids = [a["output_token_ids"][ordinal-1],b["output_token_ids"][ordinal-1]]
+        history = a["output_token_ids"][:ordinal-1]
+        assert a["prompt"] == b["prompt"] and history == b["output_token_ids"][:ordinal-1]
+        assert ids == [a_id, b_id]
+        logits = {route:run(a["prompt"], history, route) for route in ("stock","last_mma","mma")}
+        data = {route:logits_summary(raw, ids) for route,raw in logits.items()}
+        errors = {route:float((raw.float()-logits["stock"].float()).abs().max()) for route,raw in logits.items()}
+        row=dict(group=group, request=index, ordinal=ordinal, t4_ids=ids, variants=data, max_abs_difference=errors)
+        report["cases"].append(row)
+        print(json.dumps(row), flush=True)
+args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

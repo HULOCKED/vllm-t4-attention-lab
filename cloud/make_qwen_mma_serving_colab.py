@@ -12,7 +12,7 @@ from make_serving_stage1_colab import FILES, ROOT
 WORKLOAD = 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
 
 
-def build(smoke):
+def build(smoke, diagnose_drift=False):
     extra = ('benchmarks/qwen_mma_serving.py', 'benchmarks/bench_qwen_gate_up_native.py',
              'benchmarks/bench_qwen_gate_up_swiglu.py', 'benchmarks/bench_lm_head_traffic.py',
              'benchmarks/bench_lm_head_triton.py', 'kernels/qwen_swiglu_mma.cu', WORKLOAD)
@@ -20,6 +20,7 @@ def build(smoke):
     for name in (*FILES, *extra):
         data = (ROOT / name).read_bytes()
         bundle[name] = (base64.b64encode(data).decode(), hashlib.sha256(data).hexdigest())
+    experiment = 'qwen_mma_drift_t4' if diagnose_drift else 'qwen_mma_serving_t4'
     return f'''# VLLM_QWEN_MMA_SERVING_T4
 import base64, hashlib, html, json, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -45,12 +46,14 @@ if not python.is_file():
     installer = root / 'cloud/install_upstream_wheel_colab.py'
     exec(compile(installer.read_bytes(), str(installer), 'exec'), {{'__name__': '__main__'}})
 
-output = root / 'qwen_mma_serving_t4'
+output = root / {experiment!r}
 command = [str(python), '-u', str(root / 'benchmarks/qwen_mma_serving.py'),
            '--kernel', str(root / 'kernels/qwen_swiglu_mma.cu'), '--workload', str(root / {WORKLOAD!r}),
            '--output', str(output)]
 if {smoke!r}:
     command.append('--smoke')
+if {diagnose_drift!r}:
+    command.append('--diagnose-drift')
 try:
     subprocess.run(command, check=True)
 finally:
@@ -67,9 +70,11 @@ finally:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--smoke', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--smoke', action='store_true')
+    mode.add_argument('--diagnose-drift', action='store_true')
     args = parser.parse_args()
-    code = build(args.smoke)
+    code = build(args.smoke, args.diagnose_drift)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(code.encode('utf-8'))

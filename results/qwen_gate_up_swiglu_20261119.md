@@ -86,8 +86,23 @@ python cloud/make_qwen_gate_up_colab.py --cuda-mma --output dist/qwen_gate_up_mm
 
 服务候选通过临时 Python overlay 注入固定版本的 `Qwen2MLP`。融合分支只接收单行、连续、FP16 的 SM75 输入，在本实验的多 token 提示词和串行请求中对应单路 Decode。三臂固定为同一 `FULL_DECODE_ONLY` CUDA Graph 配置，关闭 `torch.compile` 并固定 512 MiB KV cache。实验比较两组串行请求的 TPOT、TTFT、完整生成 token ID 和单独采集的 GPU trace。trace 核对 B 是否执行八步共 192 次融合核，以及 A1/A2 是否保持 CUDA Graph replay 且没有融合核。两份权重布局同时驻留，候选增加约 399 MiB 权重显存。
 
-本机已验证补丁应用、CUDA Graph replay 数值和 trace 统计。T4 已验证算子，服务 A/B/A 尚未启动。
+T4 完成了 144 个串行请求的 A/B/A。各臂两组各 24 请求，每个生成 64 token。ZIP 中 31 份文件的 SHA256 已逐项核对，安装目录里的源码 SHA256 校验通过。P50 TPOT 如下，以两次原版 P50 的均值为降幅分母。 [原始端到端记录](artifacts/gate_up_swiglu_20261119/t4_serving_aba.zip)
+
+| 请求 | A1 (ms) | CUDA (ms) | A2 (ms) | TPOT 下降 | 原版漂移 |
+|---|---:|---:|---:|---:|---:|
+| 自然提示词 | 5.566 | 5.142 | 5.721 | 8.88% | 2.75% |
+| 固定 128 token 提示词 | 5.636 | 5.202 | 5.814 | 9.14% | 3.10% |
+
+逐步重读 rank0 trace。三臂各有 8 个单路 Decode 步和 8 次 CUDA Graph launch。A1、A2 每步各有 24 个对应网格的 gate/up GEMV 和 24 个 SiLU 核，B 每步有 24 个融合核。两个原版臂的目标算子合计 GPU 时间 P50 分别为 1954.2、1951.8 μs，融合臂为 1602.3 μs，约省 0.35 ms / step。GPU step span 的 P50 相应为 4158.2、3748.5、4094.0 μs。
+
+**逐 token 验证失败。** A1 与 A2 的 48 条对照输出一致，B 有 4/48 条分歧，对应两条独立输入。自然提示词中索引 1、9、17 是同一个提示词的重复，第 18 个 token 由 105053 变为 14777。固定 128 token 组的索引 22 在第 13 个 token 由 10668 变为 8720。因此本轮端到端降幅只作为实验观测，候选保持实验状态。
+
+用本机 RTX 3050 Ti 上的 Hugging Face 实现输入相同 token 历史，原投影在两处分歧位置的这两个候选分别都得到 20.796875 和 13.515625。固定原版 KV 历史，只替换最后一步 24 层的 gate/up+SwiGLU，就分别打破了 0.015625 和 0.0078125 的分数平局。本机结果确认分歧样本对 FP16 算术差异敏感，实际 T4 分数和出错算术环节仍待测。 [本机固定历史记录](artifacts/gate_up_swiglu_20261119/local_serving_drift.json)
 
 ```bash
 python cloud/make_qwen_mma_serving_colab.py --output dist/qwen_mma_serving_colab.py
+python cloud/make_qwen_mma_serving_colab.py --diagnose-drift --output dist/qwen_mma_drift_colab.py
+python benchmarks/probe_qwen_mma_drift_local.py --model dist/qwen05b_snapshot \
+  --archive results/artifacts/gate_up_swiglu_20261119/t4_serving_aba.zip \
+  --output dist/qwen_mma_drift_local.json
 ```

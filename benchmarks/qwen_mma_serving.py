@@ -19,6 +19,10 @@ SOURCE = Path('model_executor/models/qwen2.py')
 SOURCE_SHA256 = '6684104ba6dc40325bb1f6e632ec90633fa83a7b95883bb2181e9dc0008c3e21'
 MARKER = 'QWEN_MMA_MODEL'
 FULL_DECODE = dict(mode=0, cudagraph_mode='FULL_DECODE_ONLY', cudagraph_capture_sizes=[1])
+DRIFT_CASES = (
+    ('natural', 1, 18, 105053, 14777),
+    ('fixed_128', 22, 13, 10668, 8720),
+)
 
 
 def patch_model(original):
@@ -139,9 +143,66 @@ def compare_timings(arms):
     return comparisons
 
 
-def experiment(directory, cwd, source, pack, workload, port, smoke):
+def serving_args(target, port):
+    from run_serving_stage1 import serving_command
+
+    command = serving_command(target, port)
+    command.extend(['--compilation-config', json.dumps(FULL_DECODE),
+                    '--kv-cache-memory-bytes', str(512 * 1024**2)])
+    return command
+
+
+def drift_replay(groups, directory, port, overlay):
+    from bench_serving_stream import send_request
+    from run_serving_stage1 import save_json, serving
+
+    replay = {}
+    for arm in ('A1', 'B'):
+        target = directory / arm
+        target.mkdir()
+        command = serving_args(target, port)
+        save_json(target / 'command.json', command)
+        print('QWEN_MMA_DRIFT_ARM', arm, flush=True)
+        with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=MARKER):
+            observations = {}
+            for group, index, ordinal, a_id, b_id in DRIFT_CASES:
+                request = dict(groups[group][index], output_length=ordinal)
+                send_request(request, port, f'{arm}-{group}-warm', time.perf_counter_ns())
+                rows = []
+                for repeat in range(3):
+                    tag = f'{arm}-{group}-{repeat}'
+                    plain = send_request(request, port, f'{tag}-plain', time.perf_counter_ns())
+                    scored = send_request(request, port, f'{tag}-scored', time.perf_counter_ns(), top_logprobs=5)
+                    entries = scored['top_logprobs'][ordinal - 1]
+                    score_a, score_b = (entries.get(f'token_id:{token}') for token in (a_id, b_id))
+                    rows.append(dict(plain=plain, scored=scored, score_a=score_a, score_b=score_b))
+                observations[group] = rows
+            replay[arm] = observations
+            save_json(target / 'replays.json', observations)
+
+    outcomes = {}
+    for group, index, ordinal, a_id, b_id in DRIFT_CASES:
+        arms = {name: replay[name][group] for name in replay}
+        histories = {
+            tuple(row[mode]['output_token_ids'][:ordinal - 1])
+            for rows in arms.values() for row in rows for mode in ('plain', 'scored')
+        }
+        margins = {name: [row['score_a'] - row['score_b']
+                          if None not in (row['score_a'], row['score_b']) else None for row in rows]
+                   for name, rows in arms.items()}
+        tokens = {name: {mode: [row[mode]['output_token_ids'][ordinal - 1] for row in rows]
+                         for mode in ('plain', 'scored')} for name, rows in arms.items()}
+        scoring_preserved = all(arm['plain'] == arm['scored'] for arm in tokens.values())
+        reproduced = tokens['A1']['plain'] == [a_id] * 3 and tokens['B']['plain'] == [b_id] * 3
+        outcomes[group] = dict(index=index, ordinal=ordinal, reference_ids=[a_id, b_id],
+                               same_history=len(histories) == 1, scoring_preserved=scoring_preserved,
+                               reproduced=reproduced, tokens=tokens, score_a_minus_b=margins)
+    return outcomes
+
+
+def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_drift):
     from bench_serving_stream import make_requests, send_request, summary
-    from run_serving_stage1 import capture, save_json, serving, serving_command
+    from run_serving_stage1 import capture, save_json, serving
 
     natural = [row['prompt'] for row in json.loads(workload.read_text()) if row['group'] == 'general']
     count = 2 if smoke else 24
@@ -153,12 +214,12 @@ def experiment(directory, cwd, source, pack, workload, port, smoke):
     with TemporaryDirectory(prefix='qwen_mma_', dir=cwd) as tmp:
         overlay, patch = make_overlay(source, Path(tmp), pack)
         (directory / 'qwen2.patch').write_text(patch, encoding='utf-8')
+        if diagnose_drift:
+            return drift_replay(groups, directory, port, overlay)
         for arm in ('A1', 'B', 'A2'):
             target = directory / arm
             target.mkdir()
-            command = serving_command(target, port)
-            command.extend(['--compilation-config', json.dumps(FULL_DECODE),
-                            '--kv-cache-memory-bytes', str(512 * 1024**2)])
+            command = serving_args(target, port)
             save_json(target / 'command.json', command)
             print('QWEN_MMA_ARM', arm, flush=True)
             with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=MARKER):
@@ -200,7 +261,9 @@ def main():
     parser.add_argument('--workload', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--port', type=int, default=8054)
-    parser.add_argument('--smoke', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--smoke', action='store_true')
+    mode.add_argument('--diagnose-drift', action='store_true')
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     packages = {name: version(name) for name in ('vllm', 'torch', 'triton')}
@@ -220,7 +283,18 @@ def main():
         cubin, ptx = compile_cuda(args.kernel, 'sm_75')
         report['cubin_sha256'] = digest(cubin)
         (args.output / 'qwen_swiglu.sm_75.ptx').write_bytes(ptx)
-        arms = experiment(args.output, args.output.parent, source, cubin, args.workload, args.port, args.smoke)
+        results = experiment(args.output, args.output.parent, source, cubin, args.workload,
+                             args.port, args.smoke, args.diagnose_drift)
+        if args.diagnose_drift:
+            unchanged = digest(source.read_bytes()) == SOURCE_SHA256
+            comparable = all(case['same_history'] and case['scoring_preserved'] and case['reproduced']
+                             and all(None not in margins for margins in case['score_a_minus_b'].values())
+                             for case in results.values())
+            status = ('PASS' if comparable else 'INCONCLUSIVE') if unchanged else 'FAIL'
+            report.update(drift_replay=results, source_unchanged=unchanged, status=status)
+            print('QWEN_MMA_DRIFT_REPORT', json.dumps(report), flush=True)
+            return
+        arms = results
         trace_ok = all(trial['trace']['graph_launches'] > 0 and trial['trace']['fused_calls'] == (24 * 8 if arm == 'B' else 0)
                        for arm, trial in arms.items())
         outputs_ok = all(not trial['mismatches'] for arm in arms.values() for trial in arm['groups'].values())
