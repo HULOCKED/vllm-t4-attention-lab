@@ -25,7 +25,7 @@ DRIFT_CASES = (
 )
 
 
-def patch_model(original):
+def patch_model(original, mode='fused'):
     if hashlib.sha256(original).hexdigest() != SOURCE_SHA256:
         raise RuntimeError('Unexpected pinned Qwen2 source')
     source = original.decode('utf-8')
@@ -41,6 +41,15 @@ def patch_model(original):
             gate_up, _ = self.gate_up_proj(x)
             x = self.act_fn(gate_up)
 '''
+    if mode == 'projection':
+        candidate = candidate.replace('from qwen_mma_serving import fused', 'from qwen_mma_serving import projected')
+        candidate = candidate.replace('x = fused(x, packed)', 'x = self.act_fn(projected(x, packed))')
+    elif mode == 'epilogue':
+        candidate = candidate.replace('from qwen_mma_serving import fused', 'from qwen_mma_serving import epilogue')
+        candidate = candidate.replace('x = fused(x, packed)',
+                                      'gate_up, _ = self.gate_up_proj(x)\n            x = epilogue(gate_up)')
+    elif mode != 'fused':
+        raise ValueError(f'Unexpected Qwen MMA mode: {mode}')
     weights = '''        loader = AutoWeightsLoader(self)
         return loader.load_weights(weights)
 '''
@@ -94,9 +103,49 @@ def fused(x, packed):
     return y
 
 
-def make_overlay(source, directory, cubin):
+def projected(x, packed):
+    gate_up = x.new_empty((1, 9728))
+    kernels().projection(x, packed, gate_up)()
+    return gate_up
+
+
+def epilogue(gate_up):
+    y = gate_up.new_empty((1, 4864))
+    kernels().epilogue(gate_up, y)()
+    return y
+
+
+def epilogue_bit_check(cubin):
+    import torch
+    import vllm._custom_ops  # Registers the installed wheel's CUDA implementations.
+    from bench_qwen_gate_up_native import NativeKernels
+
+    bits = torch.arange(-32768, 32768, device='cuda', dtype=torch.int32).short()
+    native = NativeKernels(cubin)
+    gates = bits.view(torch.float16)
+    gates = gates[torch.isfinite(gates)]
+    gate_up = gates.new_zeros((1, 9728))
+    expected, got = gates.new_empty((1, 4864)), gates.new_empty((1, 4864))
+    execute = native.epilogue(gate_up, got)
+    by_up = {}
+    for up in (1., 0.5, -0.5, 3.125, -3.125, 0.001, 64.):
+        gate_up[:, 4864:].fill_(up)
+        mismatches = 0
+        different_finite = 0
+        for batch in gates.split(4864):
+            n = batch.numel()
+            gate_up[0, :n].copy_(batch)
+            torch.ops._C.silu_and_mul(expected, gate_up)
+            execute()
+            mismatches += int((expected[0, :n].view(torch.int16) != got[0, :n].view(torch.int16)).sum())
+            different_finite += int((expected[0, :n] != got[0, :n]).sum())
+        by_up[str(up)] = dict(bit_mismatches=mismatches, unequal_values=different_finite)
+    return dict(finite_gate_encodings=gates.numel(), by_up=by_up)
+
+
+def make_overlay(source, directory, cubin, mode='fused'):
     original = source.read_bytes()
-    modified = patch_model(original)
+    modified = patch_model(original, mode)
     overlay = directory / 'python_overlay'
     destination = overlay / 'vllm'
     current = source.parents[len(SOURCE.parts) - 1]
@@ -152,18 +201,19 @@ def serving_args(target, port):
     return command
 
 
-def drift_replay(groups, directory, port, overlay):
+def drift_replay(groups, directory, port, overlays, *, isolate=False):
     from bench_serving_stream import send_request
-    from run_serving_stage1 import save_json, serving
+    from run_serving_stage1 import capture, save_json, serving
 
     replay = {}
-    for arm in ('A1', 'B'):
+    trace_checks = {}
+    for arm, overlay in overlays.items():
         target = directory / arm
         target.mkdir()
         command = serving_args(target, port)
         save_json(target / 'command.json', command)
         print('QWEN_MMA_DRIFT_ARM', arm, flush=True)
-        with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=MARKER):
+        with serving(target, port, command, overlay, overlay_marker=MARKER):
             observations = {}
             for group, index, ordinal, a_id, b_id in DRIFT_CASES:
                 request = dict(groups[group][index], output_length=ordinal)
@@ -179,6 +229,22 @@ def drift_replay(groups, directory, port, overlay):
                 observations[group] = rows
             replay[arm] = observations
             save_json(target / 'replays.json', observations)
+            if isolate:
+                request = dict(groups['fixed_128'][0], output_length=9)
+                traces = capture(port, target / 'trace', lambda: send_request(
+                    request, port, f'{arm}-trace', time.perf_counter_ns()))
+                rank0 = next(path for path in traces if path.name.startswith('rank0.'))
+                with gzip.open(rank0, 'rt', encoding='utf-8') as stream:
+                    events = json.load(stream)['traceEvents']
+                names = Counter(event['name'] for event in events if event.get('cat') == 'kernel')
+                routes = {'B': 'swiglu_1_8_1_packed', 'P': 'gate_up_1_8_1_packed', 'E': 'swiglu_epilogue_1'}
+                counts = {route: sum(n for name, n in names.items() if symbol in name)
+                          for route, symbol in routes.items()}
+                graph_launches = sum(event.get('name') in ('cudaGraphLaunch', 'cuGraphLaunch') for event in events)
+                trace_checks[arm] = dict(counts=counts, graph_launches=graph_launches,
+                                         passed=graph_launches == 8 and all(
+                                             count == (24 * graph_launches if route == arm else 0)
+                                             for route, count in counts.items()))
 
     outcomes = {}
     for group, index, ordinal, a_id, b_id in DRIFT_CASES:
@@ -197,10 +263,10 @@ def drift_replay(groups, directory, port, overlay):
         outcomes[group] = dict(index=index, ordinal=ordinal, reference_ids=[a_id, b_id],
                                same_history=len(histories) == 1, scoring_preserved=scoring_preserved,
                                reproduced=reproduced, tokens=tokens, score_a_minus_b=margins)
-    return outcomes
+    return (outcomes, trace_checks) if isolate else outcomes
 
 
-def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_drift):
+def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_drift, isolate=False):
     from bench_serving_stream import make_requests, send_request, summary
     from run_serving_stage1 import capture, save_json, serving
 
@@ -214,8 +280,15 @@ def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_dri
     with TemporaryDirectory(prefix='qwen_mma_', dir=cwd) as tmp:
         overlay, patch = make_overlay(source, Path(tmp), pack)
         (directory / 'qwen2.patch').write_text(patch, encoding='utf-8')
+        if isolate:
+            overlays = {'A1': None}
+            for arm, mode in (('P', 'projection'), ('E', 'epilogue')):
+                overlays[arm], variant = make_overlay(source, Path(tmp) / arm, pack, mode)
+                (directory / f'qwen2.{arm}.patch').write_text(variant, encoding='utf-8')
+            overlays['B'] = overlay
+            return drift_replay(groups, directory, port, overlays, isolate=True)
         if diagnose_drift:
-            return drift_replay(groups, directory, port, overlay)
+            return drift_replay(groups, directory, port, {'A1': None, 'B': overlay})
         for arm in ('A1', 'B', 'A2'):
             target = directory / arm
             target.mkdir()
@@ -264,7 +337,10 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--smoke', action='store_true')
     mode.add_argument('--diagnose-drift', action='store_true')
+    mode.add_argument('--isolate-drift', action='store_true')
     parser.add_argument('--precise-silu', action='store_true')
+    parser.add_argument('--mma-chains', type=int, choices=(1, 2, 4, 8), default=1)
+    parser.add_argument('--check-epilogue', action='store_true')
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     packages = {name: version(name) for name in ('vllm', 'torch', 'triton')}
@@ -281,12 +357,30 @@ def main():
             raise RuntimeError('Expected unmodified pinned Attention source')
         source = installed.locate_file('vllm/' + SOURCE.as_posix())
         patch_model(source.read_bytes())
-        cubin, ptx = compile_cuda(args.kernel, 'sm_75', precise_silu=args.precise_silu)
+        cubin, ptx = compile_cuda(args.kernel, 'sm_75', precise_silu=args.precise_silu,
+                                 mma_chains=args.mma_chains)
         report['precise_silu'] = args.precise_silu
+        report['mma_chains'] = args.mma_chains
+        if args.check_epilogue:
+            report['epilogue_bit_check'] = epilogue_bit_check(cubin)
+            print('QWEN_MMA_EPILOGUE_BITS', json.dumps(report['epilogue_bit_check']), flush=True)
         report['cubin_sha256'] = digest(cubin)
         (args.output / 'qwen_swiglu.sm_75.ptx').write_bytes(ptx)
         results = experiment(args.output, args.output.parent, source, cubin, args.workload,
-                             args.port, args.smoke, args.diagnose_drift)
+                             args.port, args.smoke, args.diagnose_drift, args.isolate_drift)
+        if args.isolate_drift:
+            cases, traces = results
+            unchanged = digest(source.read_bytes()) == SOURCE_SHA256
+            routes_ok = all(trace['passed'] for trace in traces.values())
+            comparable = all(case['same_history'] and case['scoring_preserved']
+                             and case['tokens']['A1']['plain'] == [case['reference_ids'][0]] * 3
+                             and all(len(set(arm['plain'])) == 1 for arm in case['tokens'].values())
+                             and all(None not in margins for margins in case['score_a_minus_b'].values())
+                             for case in cases.values())
+            status = ('PASS' if comparable else 'INCONCLUSIVE') if unchanged and routes_ok else 'FAIL'
+            report.update(drift_replay=cases, route_checks=traces, source_unchanged=unchanged, status=status)
+            print('QWEN_MMA_ISOLATION_REPORT', json.dumps(report), flush=True)
+            return
         if args.diagnose_drift:
             unchanged = digest(source.read_bytes()) == SOURCE_SHA256
             comparable = all(case['same_history'] and case['scoring_preserved'] and case['reproduced']

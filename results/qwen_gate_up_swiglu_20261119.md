@@ -134,3 +134,37 @@ python benchmarks/probe_qwen_mma_drift_local.py --model dist/qwen05b_snapshot \
   --precise-silu --isolate-projection \
   --output dist/qwen_mma_drift_local.json
 ```
+
+### T4 上分别替换投影和激活
+
+在同一固定 wheel 上，四臂均固定 CUDA Graph 模式。A1 沿用原生路径，P 只替换 gate/up 投影，E 只替换 SwiGLU 并使用原融合版的快速指数，B 使用完整融合。每个分歧样本每臂各重放三次。首处分歧前的 token 历史一致，普通和采集 logprobs 的请求选出的 token 一致。跟踪用的独立请求确认四臂各有 8 次 CUDA Graph replay，P/E/B 各执行 192 次对应的候选核。下面是原版所选 token 减去融合版所选 token 的 logprob。
+
+| 样本 | A1 | P 只换投影 | E 只换激活 | B 完整融合 |
+|---|---:|---:|---:|---:|
+| 自然提示词，token 18 | +0.03125 | 0 | 0 | 0 |
+| 固定 128 token，token 13 | +0.0078125 | −0.0078125 | 0 | 0 |
+
+在这两个案例中，投影差异和快速 SiLU 路径各自足以触发同一 token 翻转。固定 128 组中，投影臂使原候选真正落后，激活臂使两者并列。该实验控制离散 token 历史，无法保证跨臂各层隐状态逐位一致。ZIP 由 Colab 写入 `qwen_mma_serving_rs6hsxw3/qwen_mma_isolation_t4.zip`，校验值 `10fee6d10d160fee85a0be7d2ee449a49389f22b20169f21d2c39e08ec81ca64`。 [四臂原始报告](artifacts/gate_up_swiglu_20261119/t4_serving_isolation_report.json)
+
+### 缩短 FP32 累加链
+
+候选在同一个 warp 内把 112 个 K 分片交错分给独立的 FP32 寄存器累加器，最后做树形求和。8 链时每条链只串行累加 14 次。布局和读取量跟原融合路径一样，最终仍一次写出 SwiGLU 输出。
+
+RTX 3050 Ti 用 Qwen 第 0、12、23 层真实权重和每层 6 个合成 FP16 输入，比较 175,104 个 gate/up 投影元素。FP64 矩阵乘后再转 FP16 作为数值参照。原 PyTorch 投影距 FP64 参照有 136 个不同值。
+
+| FP32 累加链 | 与原投影不同 | 与 FP64→FP16 不同 | 三层 CUDA Graph 中位数范围 |
+|---:|---:|---:|---:|
+| 1 | 1,032 | 1,012 | 93.97–94.33 μs |
+| 2 | 574 | 553 | 94.14–94.55 μs |
+| 4 | 348 | 308 | 94.22–94.71 μs |
+| 8 | 248 | 200 | 94.42–94.95 μs |
+
+8 链使相对 FP64 的差异减少 80.2%，三个层分别增加 0.62、0.21、0.45 μs。拆开的投影和激活与融合输出逐位相等，额外在本机验证了 1/8 链、快速/精确指数四种组合各三轮 CUDA Graph 重放。 [本机原始计时与误差](artifacts/gate_up_swiglu_20261119/local_mma_register_chains.json)
+
+```bash
+python cloud/make_qwen_mma_serving_colab.py --isolate-drift --output dist/qwen_mma_isolation_colab.py
+python benchmarks/bench_qwen_mma_chains.py --snapshot dist/qwen05b_snapshot \
+  --output dist/qwen_mma_chains_local.json
+python cloud/make_qwen_mma_serving_colab.py --precise-silu --mma-chains 8 --check-epilogue \
+  --output dist/qwen_mma_chains8_colab.py
+```

@@ -1,0 +1,219 @@
+{
+  "status": "PASS",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0"
+  },
+  "gpu": "Tesla T4",
+  "smoke": false,
+  "precise_silu": false,
+  "cubin_sha256": "e5c907daf8ea5b2137ffc7a42dade5ebb78742870b3fdc0c77c50c1db430bdbf",
+  "drift_replay": {
+    "natural": {
+      "index": 1,
+      "ordinal": 18,
+      "reference_ids": [
+        105053,
+        14777
+      ],
+      "same_history": true,
+      "scoring_preserved": true,
+      "reproduced": true,
+      "tokens": {
+        "A1": {
+          "plain": [
+            105053,
+            105053,
+            105053
+          ],
+          "scored": [
+            105053,
+            105053,
+            105053
+          ]
+        },
+        "P": {
+          "plain": [
+            14777,
+            14777,
+            14777
+          ],
+          "scored": [
+            14777,
+            14777,
+            14777
+          ]
+        },
+        "E": {
+          "plain": [
+            14777,
+            14777,
+            14777
+          ],
+          "scored": [
+            14777,
+            14777,
+            14777
+          ]
+        },
+        "B": {
+          "plain": [
+            14777,
+            14777,
+            14777
+          ],
+          "scored": [
+            14777,
+            14777,
+            14777
+          ]
+        }
+      },
+      "score_a_minus_b": {
+        "A1": [
+          0.03125,
+          0.03125,
+          0.03125
+        ],
+        "P": [
+          0,
+          0,
+          0
+        ],
+        "E": [
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "fixed_128": {
+      "index": 22,
+      "ordinal": 13,
+      "reference_ids": [
+        10668,
+        8720
+      ],
+      "same_history": true,
+      "scoring_preserved": true,
+      "reproduced": true,
+      "tokens": {
+        "A1": {
+          "plain": [
+            10668,
+            10668,
+            10668
+          ],
+          "scored": [
+            10668,
+            10668,
+            10668
+          ]
+        },
+        "P": {
+          "plain": [
+            8720,
+            8720,
+            8720
+          ],
+          "scored": [
+            8720,
+            8720,
+            8720
+          ]
+        },
+        "E": {
+          "plain": [
+            8720,
+            8720,
+            8720
+          ],
+          "scored": [
+            8720,
+            8720,
+            8720
+          ]
+        },
+        "B": {
+          "plain": [
+            8720,
+            8720,
+            8720
+          ],
+          "scored": [
+            8720,
+            8720,
+            8720
+          ]
+        }
+      },
+      "score_a_minus_b": {
+        "A1": [
+          0.0078125,
+          0.0078125,
+          0.0078125
+        ],
+        "P": [
+          -0.0078125,
+          -0.0078125,
+          -0.0078125
+        ],
+        "E": [
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "route_checks": {
+    "A1": {
+      "counts": {
+        "B": 0,
+        "P": 0,
+        "E": 0
+      },
+      "graph_launches": 8,
+      "passed": true
+    },
+    "P": {
+      "counts": {
+        "B": 0,
+        "P": 192,
+        "E": 0
+      },
+      "graph_launches": 8,
+      "passed": true
+    },
+    "E": {
+      "counts": {
+        "B": 0,
+        "P": 0,
+        "E": 192
+      },
+      "graph_launches": 8,
+      "passed": true
+    },
+    "B": {
+      "counts": {
+        "B": 192,
+        "P": 0,
+        "E": 0
+      },
+      "graph_launches": 8,
+      "passed": true
+    }
+  },
+  "source_unchanged": true
+}

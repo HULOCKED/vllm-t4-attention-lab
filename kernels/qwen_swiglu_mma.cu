@@ -4,6 +4,9 @@
 constexpr int kHidden = 896;
 constexpr int kIntermediate = 4864;
 constexpr int kColumns = kHidden / 2;  // Two packed FP16 values per uint32.
+#ifndef QWEN_MMA_CHAINS
+#define QWEN_MMA_CHAINS 1
+#endif
 
 __device__ __forceinline__ float from_half(unsigned short value) {
     float output;
@@ -35,7 +38,7 @@ __device__ __forceinline__ void mma(float (&acc)[4], unsigned gate, unsigned up,
         : "r"(gate), "r"(up), "r"(x));
 }
 
-template <int Rows, int Warps, int Splits, bool Packed>
+template <int Rows, int Warps, int Splits, bool Packed, bool ProjectionOnly = false, int Chains = 1>
 __device__ __forceinline__ void project(const unsigned *x, const unsigned *w, unsigned short *y) {
     // A = [eight gate neurons; eight matching up neurons], B = X.T.
     // The low accumulator pair belongs to A row r. The high pair belongs to r+8.
@@ -53,15 +56,31 @@ __device__ __forceinline__ void project(const unsigned *x, const unsigned *w, un
     const unsigned *gate = w + neuron * (Packed ? 4 : kColumns) + pair;
     const unsigned *up = gate + kIntermediate * (Packed ? 4 : kColumns);
     const unsigned *activation = x + (input_row < Rows ? input_row * kColumns : 0) + pair;
-    float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float partial_acc[Chains][4] = {};
     constexpr int iters_per_split = k_iters / Splits;
+    static_assert(iters_per_split % Chains == 0 && (Chains & (Chains - 1)) == 0);
 
     #pragma unroll 4
-    for (int step = 0; step < iters_per_split; ++step) {
-        const int k = split * iters_per_split + step;
-        const unsigned a = input_row < Rows ? activation[k * 4] : 0;
-        mma(acc, gate[k * weight_stride], up[k * weight_stride], a);
+    for (int step = 0; step < iters_per_split / Chains; ++step) {
+        // Interleave contiguous K tiles across independent register accumulators.
+        #pragma unroll
+        for (int chain = 0; chain < Chains; ++chain) {
+            const int k = split * iters_per_split + step * Chains + chain;
+            const unsigned a = input_row < Rows ? activation[k * 4] : 0;
+            mma(partial_acc[chain], gate[k * weight_stride], up[k * weight_stride], a);
+        }
     }
+    #pragma unroll
+    for (int stride = 1; stride < Chains; stride *= 2) {
+        #pragma unroll
+        for (int chain = 0; chain < Chains; chain += 2 * stride) {
+            #pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                partial_acc[chain][i] += partial_acc[chain + stride][i];
+            }
+        }
+    }
+    float (&acc)[4] = partial_acc[0];
 
     const int row0 = pair * 2;
     if constexpr (Splits > 1) {
@@ -80,6 +99,14 @@ __device__ __forceinline__ void project(const unsigned *x, const unsigned *w, un
             }
         }
     }
+    if constexpr (ProjectionOnly) {
+        static_assert(Rows == 1);
+        if (row0 == 0) {
+            y[neuron] = to_half(acc[0]);
+            y[kIntermediate + neuron] = to_half(acc[2]);
+        }
+        return;
+    }
     if (row0 < Rows) y[row0 * kIntermediate + neuron] = swiglu(acc[0], acc[2]);
     if (row0 + 1 < Rows) y[(row0 + 1) * kIntermediate + neuron] = swiglu(acc[1], acc[3]);
 }
@@ -87,7 +114,9 @@ __device__ __forceinline__ void project(const unsigned *x, const unsigned *w, un
 #define DEFINE(rows, warps, splits, layout, packed)                               \
     extern "C" __global__ void swiglu_##rows##_##warps##_##splits##_##layout(        \
         const unsigned *x, const unsigned *w, unsigned short *y) {                 \
-        project<rows, warps, splits, packed>(x, w, y);                             \
+        constexpr int chains = rows == 1 && warps == 8 && splits == 1 && packed    \
+                                   ? QWEN_MMA_CHAINS : 1;                         \
+        project<rows, warps, splits, packed, false, chains>(x, w, y);              \
     }
 
 #define ALL(rows, layout, packed)   \
@@ -103,3 +132,16 @@ ALL(1, original, false)
 ALL(3, original, false)
 ALL(1, packed, true)
 ALL(3, packed, true)
+
+extern "C" __global__ void gate_up_1_8_1_packed(
+    const unsigned *x, const unsigned *w, unsigned short *gate_up) {
+    project<1, 8, 1, true, true, QWEN_MMA_CHAINS>(x, w, gate_up);
+}
+
+extern "C" __global__ void swiglu_epilogue_1(
+    const unsigned short *gate_up, unsigned short *y) {
+    const int neuron = blockIdx.x * blockDim.x + threadIdx.x;
+    if (neuron < kIntermediate) {
+        y[neuron] = swiglu(from_half(gate_up[neuron]), from_half(gate_up[kIntermediate + neuron]));
+    }
+}

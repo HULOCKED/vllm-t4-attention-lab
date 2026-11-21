@@ -20,7 +20,9 @@ def bind(library, name, result, *arguments):
     return function
 
 
-def compile_cuda(source, arch, *, precise_silu=False):
+def compile_cuda(source, arch, *, precise_silu=False, mma_chains=1):
+    if mma_chains not in (1, 2, 4, 8):
+        raise ValueError('MMA chains must be one of 1, 2, 4, 8')
     major = torch.version.cuda.split('.')[0]
     nvidia = Path(torch.__file__).resolve().parents[1] / 'nvidia'
     candidates = sorted(nvidia.rglob(f'libnvrtc.so.{major}*'))
@@ -48,6 +50,8 @@ def compile_cuda(source, arch, *, precise_silu=False):
         flags = [b'--std=c++17', f'--gpu-architecture={arch}'.encode()]
         if precise_silu:
             flags.append(b'-DQWEN_PRECISE_SILU')
+        if mma_chains != 1:
+            flags.append(f'-DQWEN_MMA_CHAINS={mma_chains}'.encode())
         options = (C.c_char_p * len(flags))(*flags)
         if compile_program(handle, len(options), options):
             raise RuntimeError(read_blob('ProgramLog').rstrip(b'\0').decode())
@@ -77,15 +81,25 @@ class NativeKernels:
 
     def operation(self, x, weight, y, warps, splits, layout):
         name = f'swiglu_{x.shape[0]}_{warps}_{splits}_{layout}'
+        grid = y.shape[1] // (8 * (warps // splits))
+        return self._operation(name, (x, weight, y), grid, warps * 32)
+
+    def projection(self, x, weight, gate_up):
+        return self._operation('gate_up_1_8_1_packed', (x, weight, gate_up), 76, 256)
+
+    def epilogue(self, gate_up, y):
+        return self._operation('swiglu_epilogue_1', (gate_up, y), 19, 256)
+
+    def _operation(self, name, tensors, grid, threads):
         function = C.c_void_p()
         self.check(self.get_function(C.byref(function), self.module, name.encode()))
-        values = (C.c_void_p * 3)(x.data_ptr(), weight.data_ptr(), y.data_ptr())
-        grid = y.shape[1] // (8 * (warps // splits))
+        pointers = C.c_void_p * len(tensors)
+        values = pointers(*(tensor.data_ptr() for tensor in tensors))
 
         def run():
             stream = torch.cuda.current_stream().cuda_stream
-            slots = (C.c_void_p * 3)(*(C.addressof(values) + C.sizeof(C.c_void_p) * i for i in range(3)))
-            self.check(self.launch_kernel(function, grid, 1, 1, warps * 32, 1, 1, 0, stream, slots, None))
+            slots = pointers(*(C.addressof(values) + C.sizeof(C.c_void_p) * i for i in range(len(values))))
+            self.check(self.launch_kernel(function, grid, 1, 1, threads, 1, 1, 0, stream, slots, None))
 
         return run
 

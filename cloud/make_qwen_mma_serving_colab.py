@@ -12,7 +12,8 @@ from make_serving_stage1_colab import FILES, ROOT
 WORKLOAD = 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
 
 
-def build(smoke, diagnose_drift=False, precise_silu=False):
+def build(smoke, diagnose_drift=False, precise_silu=False, isolate_drift=False, mma_chains=1,
+          check_epilogue=False):
     extra = ('benchmarks/qwen_mma_serving.py', 'benchmarks/bench_qwen_gate_up_native.py',
              'benchmarks/bench_qwen_gate_up_swiglu.py', 'benchmarks/bench_lm_head_traffic.py',
              'benchmarks/bench_lm_head_triton.py', 'kernels/qwen_swiglu_mma.cu', WORKLOAD)
@@ -21,8 +22,12 @@ def build(smoke, diagnose_drift=False, precise_silu=False):
         data = (ROOT / name).read_bytes()
         bundle[name] = (base64.b64encode(data).decode(), hashlib.sha256(data).hexdigest())
     experiment = 'qwen_mma_drift_t4' if diagnose_drift else 'qwen_mma_serving_t4'
+    if isolate_drift:
+        experiment = 'qwen_mma_isolation_t4'
     if precise_silu:
         experiment += '_precise_silu'
+    if mma_chains != 1:
+        experiment += f'_chains{mma_chains}'
     return f'''# VLLM_QWEN_MMA_SERVING_T4
 import base64, hashlib, html, json, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -56,11 +61,24 @@ if {smoke!r}:
     command.append('--smoke')
 if {diagnose_drift!r}:
     command.append('--diagnose-drift')
+if {isolate_drift!r}:
+    command.append('--isolate-drift')
 if {precise_silu!r}:
     command.append('--precise-silu')
+command.extend(['--mma-chains', str({mma_chains!r})])
+if {check_epilogue!r}:
+    command.append('--check-epilogue')
 try:
     subprocess.run(command, check=True)
 finally:
+    report_path = output / 'report.json'
+    if report_path.is_file():
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        arms = report.pop('arms', {{}})
+        if arms:
+            report['mismatches'] = {{arm: {{group: result['mismatches'] for group, result in data['groups'].items()}}
+                                    for arm, data in arms.items()}}
+        print('QWEN_MMA_RUN_EVIDENCE', json.dumps(report), flush=True)
     archive = output.with_suffix('.zip')
     if archive.is_file():
         data = archive.read_bytes()
@@ -77,9 +95,13 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--smoke', action='store_true')
     mode.add_argument('--diagnose-drift', action='store_true')
+    mode.add_argument('--isolate-drift', action='store_true')
     parser.add_argument('--precise-silu', action='store_true')
+    parser.add_argument('--mma-chains', type=int, choices=(1, 2, 4, 8), default=1)
+    parser.add_argument('--check-epilogue', action='store_true')
     args = parser.parse_args()
-    code = build(args.smoke, args.diagnose_drift, args.precise_silu)
+    code = build(args.smoke, args.diagnose_drift, args.precise_silu, args.isolate_drift,
+                 args.mma_chains, args.check_epilogue)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(code.encode('utf-8'))

@@ -3,7 +3,6 @@
 import argparse
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import torch
@@ -28,23 +27,6 @@ major, minor = torch.cuda.get_device_capability()
 kernel_source = Path(__file__).resolve().parents[1] / 'kernels/qwen_swiglu_mma.cu'
 arch = f"sm_{major}{minor}"
 kernels = NativeKernels(compile_cuda(kernel_source, arch, precise_silu=args.precise_silu)[0])
-projection = None
-if args.isolate_projection:
-    source = kernel_source.read_text(encoding="utf-8")
-    fused_store = 'if (row0 < Rows) y[row0 * kIntermediate + neuron] = swiglu(acc[0], acc[2]);'
-    if source.count(fused_store) != 1:
-        raise RuntimeError('Expected exactly one fused store to replace')
-    # In the one-row kernel, the first output row holds gate and the second up.
-    projection_store = '''if constexpr (Rows == 1) {
-        if (row0 == 0) {
-            y[neuron] = to_half(acc[0]);
-            y[kIntermediate + neuron] = to_half(acc[2]);
-        }
-    }'''
-    with TemporaryDirectory(prefix='qwen_projection_') as directory:
-        projection_source = Path(directory) / kernel_source.name
-        projection_source.write_text(source.replace(fused_store, projection_store), encoding="utf-8")
-        projection = NativeKernels(compile_cuda(projection_source, arch)[0])
 model = AutoModelForCausalLM.from_pretrained(
     args.model, local_files_only=True, torch_dtype=torch.float16, attn_implementation="sdpa",
 ).eval().cuda()
@@ -62,8 +44,8 @@ def patch(mlp):
             return mlp.down_proj(y).unsqueeze(0)
         if mode == "projection" and x.shape == (1, 1, 896):
             x = x.view(1, 896).contiguous()
-            projected = x.new_full((2, 4864), float('nan'))
-            projection.operation(x, packed, projected, 8, 1, "packed")()
+            projected = x.new_full((1, 9728), float('nan'))
+            kernels.projection(x, packed, projected)()
             if not torch.isfinite(projected).all():
                 raise RuntimeError('Expected every gate and up element to be written and finite')
             gate, up = projected.view(1, 1, 9728).chunk(2, dim=-1)
