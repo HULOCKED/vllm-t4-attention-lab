@@ -12,7 +12,7 @@ from make_serving_stage1_colab import FILES, ROOT
 WORKLOAD = 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
 
 
-def build(smoke, diagnose_drift=False):
+def build(smoke, diagnose_drift=False, precise_silu=False):
     extra = ('benchmarks/qwen_mma_serving.py', 'benchmarks/bench_qwen_gate_up_native.py',
              'benchmarks/bench_qwen_gate_up_swiglu.py', 'benchmarks/bench_lm_head_traffic.py',
              'benchmarks/bench_lm_head_triton.py', 'kernels/qwen_swiglu_mma.cu', WORKLOAD)
@@ -21,6 +21,8 @@ def build(smoke, diagnose_drift=False):
         data = (ROOT / name).read_bytes()
         bundle[name] = (base64.b64encode(data).decode(), hashlib.sha256(data).hexdigest())
     experiment = 'qwen_mma_drift_t4' if diagnose_drift else 'qwen_mma_serving_t4'
+    if precise_silu:
+        experiment += '_precise_silu'
     return f'''# VLLM_QWEN_MMA_SERVING_T4
 import base64, hashlib, html, json, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -54,6 +56,8 @@ if {smoke!r}:
     command.append('--smoke')
 if {diagnose_drift!r}:
     command.append('--diagnose-drift')
+if {precise_silu!r}:
+    command.append('--precise-silu')
 try:
     subprocess.run(command, check=True)
 finally:
@@ -73,8 +77,9 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--smoke', action='store_true')
     mode.add_argument('--diagnose-drift', action='store_true')
+    parser.add_argument('--precise-silu', action='store_true')
     args = parser.parse_args()
-    code = build(args.smoke, args.diagnose_drift)
+    code = build(args.smoke, args.diagnose_drift, args.precise_silu)
     compile(code, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(code.encode('utf-8'))

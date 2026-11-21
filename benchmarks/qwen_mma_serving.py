@@ -264,6 +264,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--smoke', action='store_true')
     mode.add_argument('--diagnose-drift', action='store_true')
+    parser.add_argument('--precise-silu', action='store_true')
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     packages = {name: version(name) for name in ('vllm', 'torch', 'triton')}
@@ -280,7 +281,8 @@ def main():
             raise RuntimeError('Expected unmodified pinned Attention source')
         source = installed.locate_file('vllm/' + SOURCE.as_posix())
         patch_model(source.read_bytes())
-        cubin, ptx = compile_cuda(args.kernel, 'sm_75')
+        cubin, ptx = compile_cuda(args.kernel, 'sm_75', precise_silu=args.precise_silu)
+        report['precise_silu'] = args.precise_silu
         report['cubin_sha256'] = digest(cubin)
         (args.output / 'qwen_swiglu.sm_75.ptx').write_bytes(ptx)
         results = experiment(args.output, args.output.parent, source, cubin, args.workload,

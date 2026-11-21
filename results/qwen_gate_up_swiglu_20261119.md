@@ -97,12 +97,40 @@ T4 完成了 144 个串行请求的 A/B/A。各臂两组各 24 请求，每个�
 
 **逐 token 验证失败。** A1 与 A2 的 48 条对照输出一致，B 有 4/48 条分歧，对应两条独立输入。自然提示词中索引 1、9、17 是同一个提示词的重复，第 18 个 token 由 105053 变为 14777。固定 128 token 组的索引 22 在第 13 个 token 由 10668 变为 8720。因此本轮端到端降幅只作为实验观测，候选保持实验状态。
 
-用本机 RTX 3050 Ti 上的 Hugging Face 实现输入相同 token 历史，原投影在两处分歧位置的这两个候选分别都得到 20.796875 和 13.515625。固定原版 KV 历史，只替换最后一步 24 层的 gate/up+SwiGLU，就分别打破了 0.015625 和 0.0078125 的分数平局。本机结果确认分歧样本对 FP16 算术差异敏感，实际 T4 分数和出错算术环节仍待测。 [本机固定历史记录](artifacts/gate_up_swiglu_20261119/local_serving_drift.json)
+用本机 RTX 3050 Ti 上的 Hugging Face 实现输入相同 token 历史，原投影在两处分歧位置的这两个候选分别都得到 20.796875 和 13.515625。固定原版 KV 历史，只替换最后一步 24 层的 gate/up+SwiGLU，候选分差分别变为 0.015625 和 0.0078125。本机结果确认这两个样本对 FP16 算术差异敏感。 [本机固定历史记录](artifacts/gate_up_swiglu_20261119/local_serving_drift.json)
+
+## T4 固定历史诊断
+
+在同一 wheel 和相同 CUDA Graph 配置下，两个分歧样本各重放三次。对照与融合版在首处分歧前的 token 历史完全一致。普通与带 top-logprobs 的请求选出了相同结果。下表的分差为原版所选 token 的 logprob 减去融合版所选 token 的 logprob，三次重复一致。 [Colab 文件查看器读取的诊断报告](artifacts/gate_up_swiglu_20261119/t4_serving_drift_report.json)
+
+| 样本 | 首处分歧 | 基线分差 | 融合分差 |
+|---|---:|---:|---:|
+| 自然提示词 1 | token 18 | +0.03125 | 0 |
+| 固定 128 token 提示词 22 | token 13 | +0.0078125 | 0 |
+
+两处原本领先的候选都在融合版中变为分数相同。此时融合版选中了两者中较小的 token ID。结果确认分歧发生在 FP16 近邻分数的决策边界，尚不能据此把 T4 偏差唯一归因给投影归约或激活函数。
+
+额外做了指数函数的单变量对照。上游公开实现的 SiLU 使用 `expf`，之前融合实现用 `__expf`。RTX 3050 Ti 上枚举全部 63,488 个有限 FP16 位模式，转回 FP16 后有两个 SiLU 结果发生位级变化。保留 MMA 投影和权重布局，用 `expf` 取代 `__expf` 后，自然提示词的本机两个目标 logits 从差 0.015625 变为同分，固定 128 组仍相差 0.0078125。T4 服务需要单独验证输出一致性和 TPOT。 [本机位模式比较](artifacts/gate_up_swiglu_20261119/local_silu_epilogue_bits.json) · [精确指数本机回放](artifacts/gate_up_swiglu_20261119/local_precise_silu_drift.json) · [上游 SiLU 实现](https://github.com/vllm-project/vllm/blob/main/csrc/activation_kernels.cu)
+
+### 精确 SiLU 的 T4 服务复测
+
+在同一 wheel、同一负载和同一 CUDA Graph 配置下重做 144 个请求的 A/B/A。原版 P50 取 A1 与 A2 的均值。
+
+| 请求组 | A1 (ms) | 精确 SiLU 融合版 (ms) | A2 (ms) | TPOT P50 下降 |
+|---|---:|---:|---:|---:|
+| 自然提示词 | 5.454 | 5.043 | 5.510 | 8.02% |
+| 固定 128 token 提示词 | 5.507 | 5.077 | 5.562 | 8.27% |
+
+轨迹和安装源码校验通过，逐 token 一致性仍失败。单独替换指数函数不足以满足现有正确性门槛，该版本保留为实验候选。当前仓库保存了从 Colab 报告读取的字段，完整 ZIP 的校验值由运行单元格输出。 [复测摘要](artifacts/gate_up_swiglu_20261119/t4_precise_silu_serving_summary.json)
+
+诊断版增加了 `--isolate-projection`。它只替换最后一步的 gate/up 投影，后接同一 PyTorch SiLU，前面的 token 和 KV 历史沿用原版。已在 RTX 3050 Ti 上用三个合成 FP16 输入验证分离后的 CUDA 投影和参考实现。每组 9,728 个投影值中分别有 56、40、50 个值不同，最大绝对误差分别为 0.001953125、0.0009765625、0.001953125。该次结果确认在进入 SiLU 前就可能出现 FP16 差异。对应 T4 请求的分歧来源仍需在真实隐状态上隔离。 [固定历史诊断脚本](../benchmarks/probe_qwen_mma_drift_local.py)
 
 ```bash
 python cloud/make_qwen_mma_serving_colab.py --output dist/qwen_mma_serving_colab.py
 python cloud/make_qwen_mma_serving_colab.py --diagnose-drift --output dist/qwen_mma_drift_colab.py
+python cloud/make_qwen_mma_serving_colab.py --precise-silu --output dist/qwen_mma_precise_silu_colab.py
 python benchmarks/probe_qwen_mma_drift_local.py --model dist/qwen05b_snapshot \
   --archive results/artifacts/gate_up_swiglu_20261119/t4_serving_aba.zip \
+  --precise-silu --isolate-projection \
   --output dist/qwen_mma_drift_local.json
 ```

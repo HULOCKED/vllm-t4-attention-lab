@@ -19,7 +19,12 @@ __device__ __forceinline__ unsigned short to_half(float value) {
 
 __device__ __forceinline__ unsigned short swiglu(float gate, float up) {
     const float g = from_half(to_half(gate));
-    const float transferred = from_half(to_half(g / (1.0f + __expf(-g))));
+#ifdef QWEN_PRECISE_SILU
+    const float exponent = expf(-g);
+#else
+    const float exponent = __expf(-g);
+#endif
+    const float transferred = from_half(to_half(g / (1.0f + exponent)));
     return to_half(transferred * from_half(to_half(up)));
 }
 

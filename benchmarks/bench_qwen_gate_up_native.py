@@ -20,7 +20,7 @@ def bind(library, name, result, *arguments):
     return function
 
 
-def compile_cuda(source, arch):
+def compile_cuda(source, arch, *, precise_silu=False):
     major = torch.version.cuda.split('.')[0]
     nvidia = Path(torch.__file__).resolve().parents[1] / 'nvidia'
     candidates = sorted(nvidia.rglob(f'libnvrtc.so.{major}*'))
@@ -45,7 +45,10 @@ def compile_cuda(source, arch):
     destroy = bind(lib, 'nvrtcDestroyProgram', C.c_int, C.POINTER(ptr))
     check(create(C.byref(handle), source.read_bytes(), source.name.encode(), 0, None, None))
     try:
-        options = (C.c_char_p * 2)(b'--std=c++17', f'--gpu-architecture={arch}'.encode())
+        flags = [b'--std=c++17', f'--gpu-architecture={arch}'.encode()]
+        if precise_silu:
+            flags.append(b'-DQWEN_PRECISE_SILU')
+        options = (C.c_char_p * len(flags))(*flags)
         if compile_program(handle, len(options), options):
             raise RuntimeError(read_blob('ProgramLog').rstrip(b'\0').decode())
         # An sm target can yield PTX and a native cubin from the same program.

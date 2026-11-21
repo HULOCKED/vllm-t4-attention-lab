@@ -1,0 +1,42 @@
+{
+  "source": "Fields transcribed from report.json in the Colab file viewer; the archive metadata was printed by the notebook runner",
+  "remote_archive": {
+    "path": "/content/qwen_mma_serving_sz8cxnyx/qwen_mma_serving_t4_precise_silu.zip",
+    "sha256": "5819b2f829787b90272ab4ac9182d7e1b43f3c9a7548930719cfa5edac2ef39a"
+  },
+  "status": "FAIL",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0"
+  },
+  "gpu": "Tesla T4",
+  "smoke": false,
+  "precise_silu": true,
+  "cubin_sha256": "fba6c35dcf7d8d7b1970aa1f1eeb29ccbdb4f25ea01b44fe06b8d6538acd5cb1",
+  "timing": {
+    "natural": {
+      "tpot_p50_ms": {
+        "A1": 5.454404928571429,
+        "B": 5.042594642857143,
+        "A2": 5.510058119047619
+      },
+      "baseline_drift_fraction": 0.01015155785276235,
+      "relative_tpot_reduction": 0.08019305259966183,
+      "faster_than_both": true
+    },
+    "fixed_128": {
+      "tpot_p50_ms": {
+        "A1": 5.507123428571429,
+        "B": 5.0767601269841265,
+        "A2": 5.561736539682539
+      },
+      "baseline_drift_fraction": 0.00986788364253291,
+      "relative_tpot_reduction": 0.08269503064551847,
+      "faster_than_both": true
+    }
+  },
+  "trace_ok": true,
+  "outputs_identical": false,
+  "source_unchanged": true
+}
