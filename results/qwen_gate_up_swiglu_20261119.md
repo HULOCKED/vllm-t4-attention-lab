@@ -168,3 +168,16 @@ python benchmarks/bench_qwen_mma_chains.py --snapshot dist/qwen05b_snapshot \
 python cloud/make_qwen_mma_serving_colab.py --precise-silu --mma-chains 8 --check-epilogue \
   --output dist/qwen_mma_chains8_colab.py
 ```
+
+### 8 链 + 精确 SiLU 的 T4 服务验收
+
+针对安装 wheel 中的原生 `silu_and_mul`，直接校验 63,488 种有限 FP16 gate 编码和 7 个固定 up 值，共 444,416 个输入对。精确 SiLU 的输出全部逐位一致。该覆盖集固定 up 取值。
+
+随后运行同配置 144 请求 A/B/A。CUDA Graph 跟踪和源码校验通过，A1、A2 的生成完全一致。融合臂计时如下。
+
+| 请求组 | A1 TPOT P50 | B TPOT P50 | A2 TPOT P50 | 下降 | 逐 token 分歧 |
+|---|---:|---:|---:|---:|---:|
+| 自然提示词 | 5.469 ms | 5.084 ms | 5.568 ms | 7.87% | 6/24 |
+| 固定 128 token | 5.516 ms | 5.129 ms | 5.637 ms | 8.02% | 1/24 |
+
+在原融合版的分歧之外，本轮自然提示词索引 7、15、23 均在第 10 个输出 token 出现新增分歧。候选继续处于实验状态。缩短累加链让单算子结果更接近 FP64，但服务的逐 token 分歧从原融合版的 4/48 增至 7/48。下一轮若要求严格复现，应先固定原投影的 FP16 输出作为验收门槛。 [T4 位级检查与服务报告摘要](artifacts/gate_up_swiglu_20261119/t4_mma_chains8_serving_summary.json)

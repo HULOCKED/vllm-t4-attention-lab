@@ -1,0 +1,115 @@
+{
+  "status": "FAIL",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0"
+  },
+  "gpu": "Tesla T4",
+  "smoke": false,
+  "precise_silu": true,
+  "mma_chains": 8,
+  "epilogue_bit_check": {
+    "finite_gate_encodings": 63488,
+    "by_up": {
+      "1.0": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      },
+      "0.5": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      },
+      "-0.5": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      },
+      "3.125": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      },
+      "-3.125": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      },
+      "0.001": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      },
+      "64.0": {
+        "bit_mismatches": 0,
+        "unequal_values": 0
+      }
+    }
+  },
+  "cubin_sha256": "1a6a3e6bfe14c4b9c3271b65aa0cf2291ffd3d887fde1d845af0eb546125d415",
+  "timing": {
+    "natural": {
+      "tpot_p50_ms": {
+        "A1": 5.4688301825396834,
+        "B": 5.0841403650793655,
+        "A2": 5.568488325396825
+      },
+      "baseline_drift_fraction": 0.01805839756920698,
+      "relative_tpot_reduction": 0.07873631418291367,
+      "faster_than_both": true
+    },
+    "fixed_128": {
+      "tpot_p50_ms": {
+        "A1": 5.51588923015873,
+        "B": 5.129000690476191,
+        "A2": 5.636728023809525
+      },
+      "baseline_drift_fraction": 0.021670033302326187,
+      "relative_tpot_reduction": 0.08021577829164327,
+      "faster_than_both": true
+    }
+  },
+  "trace_ok": true,
+  "outputs_identical": false,
+  "source_unchanged": true,
+  "mismatches": {
+    "A1": {
+      "natural": [],
+      "fixed_128": []
+    },
+    "B": {
+      "natural": [
+        {
+          "request": 1,
+          "first_token": 18
+        },
+        {
+          "request": 7,
+          "first_token": 10
+        },
+        {
+          "request": 9,
+          "first_token": 18
+        },
+        {
+          "request": 15,
+          "first_token": 10
+        },
+        {
+          "request": 17,
+          "first_token": 18
+        },
+        {
+          "request": 23,
+          "first_token": 10
+        }
+      ],
+      "fixed_128": [
+        {
+          "request": 22,
+          "first_token": 13
+        }
+      ]
+    },
+    "A2": {
+      "natural": [],
+      "fixed_128": []
+    }
+  }
+}
