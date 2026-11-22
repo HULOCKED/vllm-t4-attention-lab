@@ -11,7 +11,7 @@ from make_serving_stage1_colab import FILES, ROOT
 WORKLOAD = 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
 
 
-def build(serving=False, smoke=False):
+def build(serving=False, smoke=False, activation_probe=False):
     files = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_rope_kv_decode.py',
              'benchmarks/bench_lm_head_traffic.py', 'benchmarks/bench_lm_head_triton.py',
              'kernels/rope_kv_decode.py')
@@ -22,7 +22,7 @@ def build(serving=False, smoke=False):
     for relative in files:
         data = (ROOT / relative).read_bytes()
         bundle[relative] = (base64.b64encode(data).decode(), hashlib.sha256(data).hexdigest())
-    return f'''# ROPE_KV_DECODE_T4
+    return f'''# ROPE_KV_DECODE_T4 | activation_probe={activation_probe}
 import base64, hashlib, json, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -45,7 +45,7 @@ if not python.is_file():
     installer = root / 'cloud/install_upstream_wheel_colab.py'
     exec(compile(installer.read_bytes(), str(installer), 'exec'), {{'__name__': '__main__'}})
 subprocess.run([str(python), '-c', "from importlib.metadata import version; assert 'be09292f0' in version('vllm'); print(version('vllm'))"], check=True)
-for layout in ('dense', 'interleaved'):
+for layout in {() if activation_probe else ('dense', 'interleaved')!r}:
     report = root / (layout + '.json')
     run = subprocess.run([str(python), '-u', str(root / 'benchmarks/bench_rope_kv_decode.py'),
                           '--native-vllm', '--triton-cache', '--layout', layout, '--output', str(report)],
@@ -60,10 +60,11 @@ if {serving!r}:
     output = root / 'serving'
     command = [str(python), '-u', str(root / 'benchmarks/rope_kv_serving.py'),
                '--workload', str(root / {WORKLOAD!r}), '--output', str(output)]
-    if {smoke!r}:
+    if {activation_probe!r}:
+        command.append('--activation-probe')
+    elif {smoke!r}:
         command.append('--smoke')
-    run = subprocess.run(command, text=True, capture_output=True)
-    print(run.stdout, flush=True)
+    run = subprocess.run(command)
     report_path = output / 'report.json'
     if report_path.is_file():
         print('ROPE_KV_SERVING_EVIDENCE', json.dumps(json.loads(report_path.read_text())), flush=True)
@@ -71,9 +72,7 @@ if {serving!r}:
     if archive.is_file():
         data = archive.read_bytes()
         print('ROPE_KV_SERVING_ARCHIVE', archive, len(data), hashlib.sha256(data).hexdigest(), flush=True)
-    if run.returncode:
-        print(run.stderr, flush=True)
-        run.check_returncode()
+    run.check_returncode()
 '''
 
 
@@ -81,11 +80,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--serving', action='store_true')
-    parser.add_argument('--smoke', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--smoke', action='store_true')
+    mode.add_argument('--activation-probe', action='store_true')
     args = parser.parse_args()
-    if args.smoke and not args.serving:
-        parser.error('--smoke requires --serving')
-    source = build(args.serving, args.smoke)
+    if (args.smoke or args.activation_probe) and not args.serving:
+        parser.error('--smoke and --activation-probe require --serving')
+    source = build(args.serving, args.smoke, args.activation_probe)
     compile(source, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(source.encode('utf-8'))

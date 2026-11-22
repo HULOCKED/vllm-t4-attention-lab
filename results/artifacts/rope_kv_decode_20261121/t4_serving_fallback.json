@@ -1,0 +1,291 @@
+{
+  "timings": {
+    "A1": {
+      "natural": {
+        "summary": {
+          "requests": 24,
+          "duration_ms": 9250.680352,
+          "req_s": 2.5944037721302515,
+          "output_tok_s": 166.0418414163361,
+          "ttft_ms": {
+            "p50": 35.967917,
+            "p95": 51.162808549999994
+          },
+          "tpot_ms": {
+            "p50": 5.510473682539683,
+            "p95": 5.522954397619047
+          },
+          "stream_gap_ms": {
+            "p50": 5.54157249999998,
+            "p95": 6.987888499999991
+          },
+          "e2e_ms": {
+            "p50": 383.2063675,
+            "p95": 397.25526709999997
+          },
+          "multi_token_chunks": 0
+        },
+        "mismatches": []
+      },
+      "fixed_128": {
+        "summary": {
+          "requests": 24,
+          "duration_ms": 9346.666746,
+          "req_s": 2.567760320573218,
+          "output_tok_s": 164.33666051668595,
+          "ttft_ms": {
+            "p50": 35.506315,
+            "p95": 51.20084565
+          },
+          "tpot_ms": {
+            "p50": 5.561345190476191,
+            "p95": 5.58504023968254
+          },
+          "stream_gap_ms": {
+            "p50": 5.595364000000004,
+            "p95": 7.040722849999992
+          },
+          "e2e_ms": {
+            "p50": 386.140809,
+            "p95": 401.73442535
+          },
+          "multi_token_chunks": 0
+        },
+        "mismatches": []
+      }
+    },
+    "B": {
+      "natural": {
+        "summary": {
+          "requests": 24,
+          "duration_ms": 9326.901674,
+          "req_s": 2.5732017811341623,
+          "output_tok_s": 164.6849139925864,
+          "ttft_ms": {
+            "p50": 34.6989185,
+            "p95": 46.76507735
+          },
+          "tpot_ms": {
+            "p50": 5.559270373015874,
+            "p95": 5.57599594920635
+          },
+          "stream_gap_ms": {
+            "p50": 5.589583499999989,
+            "p95": 7.022674749999982
+          },
+          "e2e_ms": {
+            "p50": 385.470729,
+            "p95": 398.2604989
+          },
+          "multi_token_chunks": 0
+        },
+        "mismatches": []
+      },
+      "fixed_128": {
+        "summary": {
+          "requests": 24,
+          "duration_ms": 9442.887669,
+          "req_s": 2.5415954145880035,
+          "output_tok_s": 162.66210653363223,
+          "ttft_ms": {
+            "p50": 36.0804355,
+            "p95": 51.00643369999999
+          },
+          "tpot_ms": {
+            "p50": 5.62188084920635,
+            "p95": 5.645506956349206
+          },
+          "stream_gap_ms": {
+            "p50": 5.664337499999988,
+            "p95": 7.121269499999999
+          },
+          "e2e_ms": {
+            "p50": 390.079271,
+            "p95": 405.5044621
+          },
+          "multi_token_chunks": 0
+        },
+        "mismatches": []
+      }
+    }
+  },
+  "traces": {
+    "A1": {
+      "steps": [
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4089.643,
+          "rope_kv_us": 128.093
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4089.932,
+          "rope_kv_us": 127.52
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4092.908,
+          "rope_kv_us": 127.765
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4044.109,
+          "rope_kv_us": 123.518
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4044.013,
+          "rope_kv_us": 123.584
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4061.357,
+          "rope_kv_us": 124.574
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 5403.408,
+          "rope_kv_us": 123.356
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4099.5,
+          "rope_kv_us": 128.223
+        }
+      ],
+      "graph_launches": 8,
+      "decode_median_us": 4089.7875,
+      "rope_kv_median_us": 126.047,
+      "prefill_has_fused": false
+    },
+    "B": {
+      "steps": [
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4175.591,
+          "rope_kv_us": 136.443
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4178.726,
+          "rope_kv_us": 136.188
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4152.71,
+          "rope_kv_us": 133.019
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4039.753,
+          "rope_kv_us": 125.021
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4039.401,
+          "rope_kv_us": 125.054
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4036.329,
+          "rope_kv_us": 124.316
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 5397.675,
+          "rope_kv_us": 124.92699999999999
+        },
+        {
+          "fused": 0,
+          "rope": 24,
+          "cache": 24,
+          "graph_fused": 0,
+          "gate_up": 24,
+          "duration_us": 4175.334,
+          "rope_kv_us": 135.58
+        }
+      ],
+      "graph_launches": 8,
+      "decode_median_us": 4164.022,
+      "rope_kv_median_us": 129.0365,
+      "prefill_has_fused": false
+    }
+  },
+  "run": {
+    "status": "FAIL",
+    "packages": {
+      "vllm": "0.33.0rc1.dev477+gbe09292f0",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0"
+    },
+    "gpu": "Tesla T4",
+    "smoke": false,
+    "error": "Traceback (most recent call last):\n  File \"/content/rope_kv_decode_0bay7nbg/benchmarks/rope_kv_serving.py\", line 186, in main\n    arms = run_decode_aba(groups, args.output, args.port, overlay, marker=MARKER,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/content/rope_kv_decode_0bay7nbg/benchmarks/qwen_mma_serving.py\", line 296, in run_decode_aba\n    with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=marker):\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/content/rope_kv_decode_0bay7nbg/benchmarks/run_serving_stage1.py\", line 186, in serving\n    raise RuntimeError('Engine did not execute the isolated Scheduler policy')\nRuntimeError: Engine did not execute the isolated Scheduler policy\n"
+  },
+  "archive": {
+    "colab_path": "/content/rope_kv_decode_0bay7nbg/serving.zip",
+    "size_bytes": 423091,
+    "sha256": "69ad885faf544c7fb4762dcffbadd4ea91993862fbbb2222c43e44175f326927"
+  },
+  "interpretation": "B did not activate; A2 was not executed. Timing differences are not an effect of fusion."
+}

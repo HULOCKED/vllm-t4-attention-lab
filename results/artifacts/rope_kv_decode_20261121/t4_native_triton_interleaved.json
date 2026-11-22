@@ -1,0 +1,334 @@
+{
+  "colab_file": {
+    "path": "/content/rope_kv_decode_0bay7nbg/interleaved.json",
+    "sha256": "59b81883389e42b4ee218b70924d371bc7266737bd1391536aff7503db492984"
+  },
+  "report": {
+    "gpu": "Tesla T4",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "native_vllm": true,
+    "triton_cache": true,
+    "layout": "interleaved",
+    "cache_stride": [
+      4096,
+      256,
+      128,
+      1
+    ],
+    "cases": [
+      {
+        "positions": [
+          0
+        ],
+        "slots": [
+          0
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          0
+        ],
+        "slots": [
+          0
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          1
+        ],
+        "slots": [
+          15
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          1
+        ],
+        "slots": [
+          15
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          127
+        ],
+        "slots": [
+          16
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          127
+        ],
+        "slots": [
+          16
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          2047
+        ],
+        "slots": [
+          127
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          2047
+        ],
+        "slots": [
+          127
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          127
+        ],
+        "slots": [
+          -1
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          127
+        ],
+        "slots": [
+          -1
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          0,
+          16,
+          191
+        ],
+        "slots": [
+          16,
+          63,
+          2
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          0,
+          16,
+          191
+        ],
+        "slots": [
+          16,
+          63,
+          2
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          7,
+          31,
+          32,
+          127,
+          511,
+          1024,
+          2047,
+          0
+        ],
+        "slots": [
+          7,
+          11,
+          -1,
+          28,
+          30,
+          60,
+          113,
+          127
+        ],
+        "warps": 4,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "positions": [
+          7,
+          31,
+          32,
+          127,
+          511,
+          1024,
+          2047,
+          0
+        ],
+        "slots": [
+          7,
+          11,
+          -1,
+          28,
+          30,
+          60,
+          113,
+          127
+        ],
+        "warps": 8,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      }
+    ],
+    "graph_replay_cases": [
+      {
+        "position": 15,
+        "slot": 15,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "position": 16,
+        "slot": 16,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "position": 2047,
+        "slot": 127,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      },
+      {
+        "position": 64,
+        "slot": -1,
+        "mismatches": {
+          "qkv": 0,
+          "key_cache": 0,
+          "value_cache": 0
+        }
+      }
+    ],
+    "status": "PASS",
+    "timing_layers": 24,
+    "round_means_us": {
+      "native": [
+        191.60600503285727,
+        191.81533654530844,
+        191.89665714899698,
+        191.96399052937826,
+        191.8840010960897,
+        163.5806659857432,
+        91.880997021993,
+        91.82600180308025,
+        91.84066454569499
+      ],
+      "fused_w4": [
+        103.58299811681111,
+        103.53466868400574,
+        103.57333223025005,
+        104.00499900182088,
+        103.57366998990376,
+        50.00166594982147,
+        49.96866484483083,
+        49.92133378982544,
+        49.972668290138245
+      ],
+      "fused_w8": [
+        100.5940039952596,
+        100.55833061536153,
+        100.50132870674133,
+        100.52266716957092,
+        100.56633750597636,
+        100.52266716957092,
+        48.98333549499512,
+        48.94866545995077,
+        48.911998669306435
+      ]
+    },
+    "p50_us": {
+      "native": 191.60600503285727,
+      "fused_w4": 103.53466868400574,
+      "fused_w8": 100.52266716957092
+    }
+  }
+}

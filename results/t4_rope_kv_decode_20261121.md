@@ -23,7 +23,7 @@
 | `(2048,128,64,1)` | 14/14 | 4/4 | 61.08 µs | 42.66 µs |
 | `(4096,256,128,1)` | 14/14 | 4/4 | 61.22 µs | 41.67 µs |
 
-交错布局在独立微基准中节省 19.54 µs。此表使用 RTX 3050 Ti 和两阶段 Triton 对照。交错布局的原生算子对照与服务回归仍待 T4。 [本机连续布局](artifacts/rope_kv_decode_20261121/local_dense.json) · [本机交错布局](artifacts/rope_kv_decode_20261121/local_interleaved.json)
+交错布局在独立微基准中节省 19.54 µs。此表使用 RTX 3050 Ti 和两阶段 Triton 对照。 [本机连续布局](artifacts/rope_kv_decode_20261121/local_dense.json) · [本机交错布局](artifacts/rope_kv_decode_20261121/local_interleaved.json)
 
 ## 复现
 
@@ -40,7 +40,7 @@ RTX 3050 Ti 运行实际 Qwen2.5-0.5B FP16 权重，使用上一轮服务负载�
 
 服务实验以精确提交 `be09292f0` 为基线。核对了 Qwen2、RoPE、ForwardContext、Triton 后端和原生 KV 写入源码的校验值。只对 FP16、单 token、FULL CUDA Graph、页长 16 的 Qwen Decode 启用融合。融合后按 pinned Attention 的调用约定传入空 K/V，由 Triton Attention 从分页缓存读出已更新的 K/V。候选保留原 gate/up 投影。离线重放了原有 T4 trace，分析器接受 A1、A2，并拒绝已替换 gate/up 的旧候选。两次 A 的 RoPE 与 KV 写入中位开销分别为 128.72 和 127.74 µs/Decode 步。 [固定版本 Attention](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/model_executor/layers/attention/attention.py) · [固定版本 Triton 后端](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/attention/backends/triton_attn.py)
 
-T4 入口先用同一 wheel 的 CUDA RoPE 和 Triton KV 写入验证两种缓存布局，再跑 144 请求 A/B/A。报告逐请求比较完整 token 序列，并检查每个诊断 Decode 步是否有 24 个融合核、原生 gate/up 是否保留，以及 Prefill 是否走原生路径。这一轮的 T4 服务测试待实际运行。
+T4 入口先用同一 wheel 的 CUDA RoPE 和 Triton KV 写入验证两种缓存布局，再跑 144 请求 A/B/A。报告逐请求比较完整 token 序列，并检查每个诊断 Decode 步是否有 24 个融合核、原生 gate/up 是否保留，以及 128 token Prefill 是否走原生路径。
 
 本机服务适配器测试用模拟 ForwardContext 驱动真实 CUDA Graph，覆盖了槽 15、16、负槽和多 token 回退。另用固定提交的 Triton 写入函数做交错缓存对照。两条路径输出逐位一致，24 层独立组合的 CUDA Graph 中位耗时为 67.01 和 47.81 µs。此处的两阶段对照使用本项目的 RoPE kernel 加 pinned Triton 写入函数。
 
@@ -50,3 +50,25 @@ python benchmarks/check_rope_kv_qwen.py --snapshot dist/qwen05b_snapshot \
   --output dist/rope_kv_qwen_local.json
 python cloud/make_rope_kv_decode_colab.py --serving --output dist/rope_kv_serving_colab.py
 ```
+
+## T4 使用服务同款 KV 写入的复测
+
+这次的对照为 CUDA RoPE 加 `triton_reshape_and_cache_flash`。连续和交错 cache 的 14 组逐位检查和 4 组动态 CUDA Graph 重放均通过，比较覆盖 QKV 及完整的 K/V cache。
+
+| Cache 布局 | 原生两阶段 | 融合 4 warps | 融合 8 warps |
+|---|---:|---:|---:|
+| 连续 | 192.12 µs | 100.93 µs | 102.76 µs |
+| 交错 | 191.61 µs | 103.53 µs | 100.52 µs |
+
+每个数字为 24 层算子组合的中位延迟。部分轮次三条路径同时变快，表中保留全部样本。 [连续布局数据](artifacts/rope_kv_decode_20261121/t4_native_triton_dense.json) · [交错布局数据](artifacts/rope_kv_decode_20261121/t4_native_triton_interleaved.json)
+
+第一次 T4 服务运行完成 A1 和 B 各 48 个请求。两个 arm 的 8 个诊断步都执行了 24 次原生 RoPE 和 24 次原生 KV 写入，融合 kernel 调用数为 0。B 的输出与 A1 一致，实验在激活检查处中止，A2 未执行。该轮服务耗时只能作为回退诊断，无法估计融合对 TPOT 的影响。 [服务回退数据](artifacts/rope_kv_decode_20261121/t4_serving_fallback.json)
+
+固定版本 GPU Model Runner V2 在外层 CUDA Graph 捕获中向模型传入 `CUDAGraphMode.NONE`。原条件要求 `FULL`，因此会在这条捕获路径上回退。适配器改为查询当前 CUDA stream 的捕获状态，并继续检查后端、单 token、FP16 和 KV cache 布局。固定版本也允许同一层的相邻 KV 页之间插入其他层的页，因此步幅约束按页内布局与页之间不重叠来判断。RTX 3050 Ti 上用模拟 ForwardContext 驱动真实 CUDA Graph，通过 4 组捕获及 12 次逐位重放，覆盖紧凑和跨层间隔的 cache、页边界、负 slot 及多 token 回退。T4 服务端的修复效果等待一次只启动 B 的激活检查。 [固定版本 CUDA Graph 源码](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/worker/gpu/cudagraph_utils.py) · [固定版本 KV cache 视图](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/kv_cache_interface.py)
+
+```bash
+python cloud/make_rope_kv_decode_colab.py --serving --activation-probe \
+  --output dist/rope_kv_activation_probe_colab.py
+```
+
+激活检查跳过微基准，启动一个候选服务，预热后采集一个 128 token 输入、9 token 输出的请求。通过标准为 8 个 CUDA Graph Decode 步均各执行 24 次融合 kernel，保留全部原生 gate/up 投影，并在 trace 中确认没有 eager Prefill 融合。完整输出回归和 TPOT 测量仍使用 A/B/A。
