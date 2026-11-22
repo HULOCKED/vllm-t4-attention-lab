@@ -32,4 +32,21 @@ python benchmarks/bench_rope_kv_decode.py --layout interleaved --output dist/rop
 python cloud/make_rope_kv_decode_colab.py --output dist/rope_kv_decode_colab.py
 ```
 
-Colab 入口依次运行两个 cache 布局并打印 JSON。已安装固定版本 vLLM 时，微基准也可添加 `--native-vllm` 直接使用其 CUDA 算子作对照。
+Colab 入口依次运行两个 cache 布局并打印 JSON。已安装固定版本 vLLM 时，微基准可添加 `--native-vllm --triton-cache` 直接比较 CUDA RoPE 与 Triton Attention 实际使用的 KV 写入。
+
+## 2026-11-22 · 真模型回归与服务接入
+
+RTX 3050 Ti 运行实际 Qwen2.5-0.5B FP16 权重，使用上一轮服务负载中的 4 条自然提示词和 4 条固定 128 token 提示词。每条提示词先跑一次相同的 Transformers Prefill，再把这份 K/V 拷贝到两套交错分页缓存。两条 Decode 路径分别使用两次 Triton 启动与一次融合启动，其余投影、MLP 和 SDPA 使用相同模型与算子。每条请求连续回放 32 步，比较完整词表 logits、greedy token 和请求结束时的整个 K/V cache。**256 步的三项对照全部逐位一致。** 交错顺序测四轮，按 CUDA event 计时，包含每步 24 层和 LM head。合并 32 个时间样本后的中位耗时从 **7,368.03 降至 7,345.63 µs/token**，节省 22.40 µs，约 0.30%。此计时范围为本机整模型 CUDA Graph。 [原始数据](artifacts/rope_kv_decode_20261121/local_qwen_decode.json)
+
+服务实验以精确提交 `be09292f0` 为基线。核对了 Qwen2、RoPE、ForwardContext、Triton 后端和原生 KV 写入源码的校验值。只对 FP16、单 token、FULL CUDA Graph、页长 16 的 Qwen Decode 启用融合。融合后按 pinned Attention 的调用约定传入空 K/V，由 Triton Attention 从分页缓存读出已更新的 K/V。候选保留原 gate/up 投影。离线重放了原有 T4 trace，分析器接受 A1、A2，并拒绝已替换 gate/up 的旧候选。两次 A 的 RoPE 与 KV 写入中位开销分别为 128.72 和 127.74 µs/Decode 步。 [固定版本 Attention](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/model_executor/layers/attention/attention.py) · [固定版本 Triton 后端](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/attention/backends/triton_attn.py)
+
+T4 入口先用同一 wheel 的 CUDA RoPE 和 Triton KV 写入验证两种缓存布局，再跑 144 请求 A/B/A。报告逐请求比较完整 token 序列，并检查每个诊断 Decode 步是否有 24 个融合核、原生 gate/up 是否保留，以及 Prefill 是否走原生路径。这一轮的 T4 服务测试待实际运行。
+
+本机服务适配器测试用模拟 ForwardContext 驱动真实 CUDA Graph，覆盖了槽 15、16、负槽和多 token 回退。另用固定提交的 Triton 写入函数做交错缓存对照。两条路径输出逐位一致，24 层独立组合的 CUDA Graph 中位耗时为 67.01 和 47.81 µs。此处的两阶段对照使用本项目的 RoPE kernel 加 pinned Triton 写入函数。
+
+```bash
+python benchmarks/check_rope_kv_qwen.py --snapshot dist/qwen05b_snapshot \
+  --workload results/artifacts/decode_lookup_20261118/lookup_workload.json \
+  --output dist/rope_kv_qwen_local.json
+python cloud/make_rope_kv_decode_colab.py --serving --output dist/rope_kv_serving_colab.py
+```

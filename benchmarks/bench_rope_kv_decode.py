@@ -15,11 +15,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from kernels.rope_kv_decode import run_rope_kv
 
 
-def native_runner():
+def native_runner(triton_cache=False):
     import vllm._custom_ops  # Register operators from the installed wheel.
 
     rope = torch.ops._C.rotary_embedding.default
     cache = torch.ops._C_cache_ops.reshape_and_cache_flash.default
+    if triton_cache:
+        from vllm.v1.attention.ops.triton_reshape_and_cache_flash import triton_reshape_and_cache_flash
+        cache = triton_reshape_and_cache_flash
     rope_count = len(rope._schema.arguments)
     if rope_count not in (6, 7, 8):
         raise RuntimeError(f'Unsupported native RoPE schema: {rope._schema}')
@@ -70,14 +73,18 @@ def check_bits(expected, observed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--native-vllm', action='store_true')
+    parser.add_argument('--triton-cache', action='store_true',
+                        help='Use the KV writer from the vLLM Triton Attention backend')
     parser.add_argument('--layout', choices=('dense', 'interleaved'), default='dense')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.triton_cache and not args.native_vllm:
+        parser.error('--triton-cache requires --native-vllm')
     torch.manual_seed(20261121)
     angles = (torch.arange(2048, device='cuda')[:, None] *
               1_000_000 ** (-torch.arange(0, 64, 2, device='cuda') / 64))
     table = torch.cat((angles.cos(), angles.sin()), dim=-1).half()
-    native = native_runner() if args.native_vllm else None
+    native = native_runner(args.triton_cache) if args.native_vllm else None
     configs = (4, 8)
     shaped = (
         ([0], [0]), ([1], [15]), ([127], [16]), ([2047], [127]), ([127], [-1]),
@@ -122,7 +129,8 @@ def main():
         replay_cases.append(dict(position=position, slot=live_slot,
                                  mismatches=check_bits(want, (replay_state, replay_k, replay_v))))
     report = dict(gpu=torch.cuda.get_device_name(), torch=torch.__version__, triton=triton.__version__,
-                  native_vllm=args.native_vllm, layout=args.layout, cache_stride=replay_k.stride(),
+                  native_vllm=args.native_vllm, triton_cache=args.triton_cache,
+                  layout=args.layout, cache_stride=replay_k.stride(),
                   cases=cases, graph_replay_cases=replay_cases, status='FAIL')
     if any(any(case['mismatches'].values()) for case in cases + replay_cases):
         args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

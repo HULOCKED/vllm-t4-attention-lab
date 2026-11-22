@@ -1,0 +1,196 @@
+{
+  "status": "PASS",
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "torch": "2.7.1+cu118",
+  "capacity": 160,
+  "cases": [
+    {
+      "group": "natural",
+      "index": 0,
+      "prompt_tokens": 41,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7353.7278175354,
+          7365.056037902832,
+          7366.015911102295,
+          7368.570804595947
+        ],
+        "fused": [
+          7337.791919708252,
+          7344.223976135254,
+          7342.879772186279,
+          7344.567775726318
+        ]
+      }
+    },
+    {
+      "group": "natural",
+      "index": 1,
+      "prompt_tokens": 43,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7366.4960861206055,
+          7364.343166351318,
+          7364.031791687012,
+          7369.472026824951
+        ],
+        "fused": [
+          7342.624187469482,
+          7342.814922332764,
+          7344.79284286499,
+          7342.647075653076
+        ]
+      }
+    },
+    {
+      "group": "natural",
+      "index": 2,
+      "prompt_tokens": 40,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7364.890098571777,
+          7364.416122436523,
+          7365.119934082031,
+          7365.4680252075195
+        ],
+        "fused": [
+          7343.103885650635,
+          7345.983982086182,
+          7344.221115112305,
+          7342.84782409668
+        ]
+      }
+    },
+    {
+      "group": "natural",
+      "index": 3,
+      "prompt_tokens": 44,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7365.312099456787,
+          7364.543914794922,
+          7364.215850830078,
+          7376.73282623291
+        ],
+        "fused": [
+          7343.455791473389,
+          7342.751979827881,
+          7344.160079956055,
+          7343.8401222229
+        ]
+      }
+    },
+    {
+      "group": "fixed_128",
+      "index": 0,
+      "prompt_tokens": 128,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7368.703842163086,
+          7368.735790252686,
+          7369.787216186523,
+          7368.832111358643
+        ],
+        "fused": [
+          7367.743968963623,
+          7347.104072570801,
+          7347.5518226623535,
+          7348.447799682617
+        ]
+      }
+    },
+    {
+      "group": "fixed_128",
+      "index": 1,
+      "prompt_tokens": 128,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7367.584228515625,
+          7368.313789367676,
+          7368.031978607178,
+          7391.007900238037
+        ],
+        "fused": [
+          7347.1999168396,
+          7346.9438552856445,
+          7346.015930175781,
+          7345.273017883301
+        ]
+      }
+    },
+    {
+      "group": "fixed_128",
+      "index": 2,
+      "prompt_tokens": 128,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7367.712020874023,
+          7369.279861450195,
+          7368.735790252686,
+          7368.544101715088
+        ],
+        "fused": [
+          7348.576068878174,
+          7347.7349281311035,
+          7348.762989044189,
+          7347.648143768311
+        ]
+      }
+    },
+    {
+      "group": "fixed_128",
+      "index": 3,
+      "prompt_tokens": 128,
+      "steps": 32,
+      "logits_bit_mismatches": 0,
+      "token_mismatches": 0,
+      "cache_bit_mismatches": 0,
+      "graph_us_per_token": {
+        "split": [
+          7368.216991424561,
+          7368.031978607178,
+          7368.351936340332,
+          7369.1840171813965
+        ],
+        "fused": [
+          7348.512172698975,
+          7346.752166748047,
+          7348.415851593018,
+          7347.616195678711
+        ]
+      }
+    }
+  ],
+  "median_graph_us_per_token": {
+    "split": 7368.031978607178,
+    "fused": 7345.628499984741
+  }
+}

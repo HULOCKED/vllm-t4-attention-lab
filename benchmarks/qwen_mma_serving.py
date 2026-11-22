@@ -143,9 +143,7 @@ def epilogue_bit_check(cubin):
     return dict(finite_gate_encodings=gates.numel(), by_up=by_up)
 
 
-def make_overlay(source, directory, cubin, mode='fused'):
-    original = source.read_bytes()
-    modified = patch_model(original, mode)
+def write_model_overlay(source, directory, modified, modules):
     overlay = directory / 'python_overlay'
     destination = overlay / 'vllm'
     current = source.parents[len(SOURCE.parts) - 1]
@@ -157,9 +155,18 @@ def make_overlay(source, directory, cubin, mode='fused'):
         destination /= component
         current /= component
     destination.write_text(modified, encoding='utf-8')
-    for module in ('qwen_mma_serving.py', 'bench_qwen_gate_up_native.py', 'bench_qwen_gate_up_swiglu.py',
-                   'bench_lm_head_traffic.py', 'bench_lm_head_triton.py'):
-        (overlay / module).symlink_to(Path(__file__).resolve().with_name(module))
+    for module, path in modules.items():
+        (overlay / module).symlink_to(path, target_is_directory=path.is_dir())
+    return overlay
+
+
+def make_overlay(source, directory, cubin, mode='fused'):
+    original = source.read_bytes()
+    modified = patch_model(original, mode)
+    modules = ('qwen_mma_serving.py', 'bench_qwen_gate_up_native.py', 'bench_qwen_gate_up_swiglu.py',
+               'bench_lm_head_traffic.py', 'bench_lm_head_triton.py')
+    overlay = write_model_overlay(source, directory, modified,
+                                  {name: Path(__file__).resolve().with_name(name) for name in modules})
     (overlay / 'qwen_swiglu.sm_75.cubin').write_bytes(cubin)
     patch = difflib.unified_diff(original.decode().splitlines(keepends=True), modified.splitlines(keepends=True),
                                  fromfile='a/' + SOURCE.as_posix(), tofile='b/' + SOURCE.as_posix())
@@ -266,17 +273,60 @@ def drift_replay(groups, directory, port, overlays, *, isolate=False):
     return (outcomes, trace_checks) if isolate else outcomes
 
 
-def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_drift, isolate=False):
-    from bench_serving_stream import make_requests, send_request, summary
-    from run_serving_stage1 import capture, save_json, serving
-
+def decode_workload(workload, smoke):
+    from bench_serving_stream import make_requests
     natural = [row['prompt'] for row in json.loads(workload.read_text()) if row['group'] == 'general']
     count = 2 if smoke else 24
-    groups = dict(natural=[dict(index=i, prompt=natural[i % len(natural)], output_length=64)
-                           for i in range(count)], fixed_128=make_requests('decode_c1', count, 20261119))
-    save_json(directory / 'workload.json', groups)
+    return dict(natural=[dict(index=i, prompt=natural[i % len(natural)], output_length=64)
+                         for i in range(count)], fixed_128=make_requests('decode_c1', count, 20261119))
+
+
+def run_decode_aba(groups, directory, port, overlay, *, marker, analyze_trace, log_prefix='QWEN_MMA'):
+    from bench_serving_stream import send_request, summary
+    from run_serving_stage1 import capture, save_json, serving
+
     arms = {}
     reference = {}
+    for arm in ('A1', 'B', 'A2'):
+        target = directory / arm
+        target.mkdir()
+        command = serving_args(target, port)
+        save_json(target / 'command.json', command)
+        print(f'{log_prefix}_ARM', arm, flush=True)
+        with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=marker):
+            for name, requests in groups.items():
+                for request in requests[:2]:
+                    send_request(request, port, f'{arm}-{name}-warm', time.perf_counter_ns())
+            outcome = {}
+            for name, requests in groups.items():
+                start = time.perf_counter_ns()
+                rows = [send_request(request, port, f'{arm}-{name}', start) for request in requests]
+                elapsed = (time.perf_counter_ns() - start) / 1e6
+                tokens = [row['output_token_ids'] for row in rows]
+                expected = reference.setdefault(name, tokens)
+                mismatches = [dict(request=i, first_token=next(j for j, pair in enumerate(zip(want, got))
+                                                               if pair[0] != pair[1]) + 1)
+                              for i, (want, got) in enumerate(zip(expected, tokens, strict=True)) if want != got]
+                outcome[name] = dict(summary=summary(rows, elapsed), mismatches=mismatches)
+                save_json(target / f'{name}.json', dict(**outcome[name], requests=rows))
+                print(f'{log_prefix}_RESULT', arm, name, json.dumps(outcome[name]), flush=True)
+
+            request = dict(groups['fixed_128'][0], output_length=9)
+            paths = capture(port, target / 'trace', lambda: send_request(request, port, f'{arm}-trace',
+                                                                        time.perf_counter_ns()))
+            rank0 = next(path for path in paths if path.name.startswith('rank0.'))
+            observed = analyze_trace(rank0)
+            save_json(target / 'trace-summary.json', observed)
+            print(f'{log_prefix}_TRACE', arm, json.dumps(observed), flush=True)
+            arms[arm] = dict(groups=outcome, trace=observed)
+    return arms
+
+
+def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_drift, isolate=False):
+    from run_serving_stage1 import save_json
+
+    groups = decode_workload(workload, smoke)
+    save_json(directory / 'workload.json', groups)
     with TemporaryDirectory(prefix='qwen_mma_', dir=cwd) as tmp:
         overlay, patch = make_overlay(source, Path(tmp), pack)
         (directory / 'qwen2.patch').write_text(patch, encoding='utf-8')
@@ -289,39 +339,7 @@ def experiment(directory, cwd, source, pack, workload, port, smoke, diagnose_dri
             return drift_replay(groups, directory, port, overlays, isolate=True)
         if diagnose_drift:
             return drift_replay(groups, directory, port, {'A1': None, 'B': overlay})
-        for arm in ('A1', 'B', 'A2'):
-            target = directory / arm
-            target.mkdir()
-            command = serving_args(target, port)
-            save_json(target / 'command.json', command)
-            print('QWEN_MMA_ARM', arm, flush=True)
-            with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=MARKER):
-                for name, requests in groups.items():
-                    for request in requests[:2]:
-                        send_request(request, port, f'{arm}-{name}-warm', time.perf_counter_ns())
-                outcome = {}
-                for name, requests in groups.items():
-                    start = time.perf_counter_ns()
-                    rows = [send_request(request, port, f'{arm}-{name}', start) for request in requests]
-                    elapsed = (time.perf_counter_ns() - start) / 1e6
-                    tokens = [row['output_token_ids'] for row in rows]
-                    expected = reference.setdefault(name, tokens)
-                    mismatches = [dict(request=i, first_token=next(j for j, pair in enumerate(zip(want, got))
-                                                                   if pair[0] != pair[1]) + 1)
-                                  for i, (want, got) in enumerate(zip(expected, tokens, strict=True)) if want != got]
-                    outcome[name] = dict(summary=summary(rows, elapsed), mismatches=mismatches)
-                    save_json(target / f'{name}.json', dict(**outcome[name], requests=rows))
-                    print('QWEN_MMA_RESULT', arm, name, json.dumps(outcome[name]), flush=True)
-
-                request = dict(groups['fixed_128'][0], output_length=9)
-                paths = capture(port, target / 'trace', lambda: send_request(request, port, f'{arm}-trace',
-                                                                            time.perf_counter_ns()))
-                rank0 = next(path for path in paths if path.name.startswith('rank0.'))
-                observed = trace_summary(rank0)
-                save_json(target / 'trace-summary.json', observed)
-                print('QWEN_MMA_TRACE', arm, json.dumps(observed), flush=True)
-                arms[arm] = dict(groups=outcome, trace=observed)
-    return arms
+        return run_decode_aba(groups, directory, port, overlay, marker=MARKER, analyze_trace=trace_summary)
 
 
 def main():
