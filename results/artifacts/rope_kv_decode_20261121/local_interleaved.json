@@ -1,0 +1,327 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "torch": "2.7.1+cu118",
+  "triton": "3.3.1",
+  "native_vllm": false,
+  "layout": "interleaved",
+  "cache_stride": [
+    4096,
+    256,
+    128,
+    1
+  ],
+  "cases": [
+    {
+      "positions": [
+        0
+      ],
+      "slots": [
+        0
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        0
+      ],
+      "slots": [
+        0
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        1
+      ],
+      "slots": [
+        15
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        1
+      ],
+      "slots": [
+        15
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        127
+      ],
+      "slots": [
+        16
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        127
+      ],
+      "slots": [
+        16
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        2047
+      ],
+      "slots": [
+        127
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        2047
+      ],
+      "slots": [
+        127
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        127
+      ],
+      "slots": [
+        -1
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        127
+      ],
+      "slots": [
+        -1
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        0,
+        16,
+        191
+      ],
+      "slots": [
+        16,
+        63,
+        2
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        0,
+        16,
+        191
+      ],
+      "slots": [
+        16,
+        63,
+        2
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        7,
+        31,
+        32,
+        127,
+        511,
+        1024,
+        2047,
+        0
+      ],
+      "slots": [
+        7,
+        11,
+        -1,
+        28,
+        30,
+        60,
+        113,
+        127
+      ],
+      "warps": 4,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "positions": [
+        7,
+        31,
+        32,
+        127,
+        511,
+        1024,
+        2047,
+        0
+      ],
+      "slots": [
+        7,
+        11,
+        -1,
+        28,
+        30,
+        60,
+        113,
+        127
+      ],
+      "warps": 8,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    }
+  ],
+  "graph_replay_cases": [
+    {
+      "position": 15,
+      "slot": 15,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "position": 16,
+      "slot": 16,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "position": 2047,
+      "slot": 127,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    },
+    {
+      "position": 64,
+      "slot": -1,
+      "mismatches": {
+        "qkv": 0,
+        "key_cache": 0,
+        "value_cache": 0
+      }
+    }
+  ],
+  "status": "PASS",
+  "timing_layers": 24,
+  "round_means_us": {
+    "split_triton": [
+      60.91733276844025,
+      61.482335130373635,
+      61.759998401006065,
+      60.87466577688853,
+      60.906668504079185,
+      76.45866771539052,
+      62.080000837643944,
+      61.21600170930227,
+      61.162665486335754
+    ],
+    "fused_w4": [
+      40.576001008351646,
+      46.26133541266123,
+      38.922667503356934,
+      46.14633321762085,
+      45.95200220743815,
+      45.653333266576134,
+      38.912000755469,
+      41.38666639725367,
+      41.673665245374046
+    ],
+    "fused_w8": [
+      39.51766590277354,
+      43.70133578777313,
+      45.49300173918406,
+      44.29866870244344,
+      38.35533310969671,
+      39.24000014861425,
+      38.26133410135905,
+      45.33333579699198,
+      43.35866868495941
+    ]
+  },
+  "p50_us": {
+    "split_triton": 61.21600170930227,
+    "fused_w4": 41.673665245374046,
+    "fused_w8": 43.35866868495941
+  }
+}
