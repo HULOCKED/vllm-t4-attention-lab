@@ -1,0 +1,145 @@
+{
+  "status": "PASS",
+  "test": "Standalone greedy LM head with CUDA Graph device IF and original FP16 cuBLAS fallback",
+  "gpu": "Tesla T4",
+  "driver": "580.82.07",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "transformers": "5.22.2",
+  "block_rows": 16,
+  "real_decode_inputs": 256,
+  "certified": 244,
+  "fallback": 12,
+  "fallback_indices_zero_based": [
+    13,
+    15,
+    63,
+    110,
+    123,
+    151,
+    158,
+    177,
+    182,
+    203,
+    222,
+    237
+  ],
+  "timed_synthetic_fallback": false,
+  "samples_per_arm_per_round": 256,
+  "runner_sha256": "97f2c11948c6d4df3a1ca29bae8c519e8b385b4a9afa81dc4124525d550490cf",
+  "colab_raw_report": "/content/lm_head_graph_fallback_jlg9mnlt/lm_head_graph_fallback_t4.json",
+  "evidence_source": "Raw JSON opened in Colab; P95 checked against raw per-input arrays and P99 derived from them. Local file keeps rounded per-round summaries.",
+  "rounds": [
+    {
+      "round": 1,
+      "gpu": {
+        "cublas_graph": {
+          "p50_us": 1367.999971,
+          "p95_us": 1375.488043,
+          "p99_us": 1385.120034,
+          "fallback_p50_us": 1365.39197
+        },
+        "if_graph": {
+          "p50_us": 657.264024,
+          "p95_us": 694.271982,
+          "p99_us": 2026.688099,
+          "fallback_p50_us": 2020.15996
+        }
+      },
+      "wall": {
+        "cublas_graph": {
+          "p50_us": 1400.9205,
+          "p95_us": 1454.391,
+          "p99_us": 2444.02,
+          "fallback_p50_us": 1401.0545
+        },
+        "if_graph": {
+          "p50_us": 690.588,
+          "p95_us": 818.08,
+          "p99_us": 2089.138,
+          "fallback_p50_us": 2063.0425
+        },
+        "host_branch": {
+          "p50_us": 939.1135,
+          "p95_us": 2261.661,
+          "p99_us": 2705.884,
+          "fallback_p50_us": 2393.4505
+        }
+      }
+    },
+    {
+      "round": 2,
+      "gpu": {
+        "cublas_graph": {
+          "p50_us": 1369.199991,
+          "p95_us": 1380.92804,
+          "p99_us": 1391.13605,
+          "fallback_p50_us": 1367.951989
+        },
+        "if_graph": {
+          "p50_us": 659.344018,
+          "p95_us": 1669.119954,
+          "p99_us": 2039.007902,
+          "fallback_p50_us": 2017.503977
+        }
+      },
+      "wall": {
+        "cublas_graph": {
+          "p50_us": 1408.2255,
+          "p95_us": 1427.774,
+          "p99_us": 1509.497,
+          "fallback_p50_us": 1413.342
+        },
+        "if_graph": {
+          "p50_us": 699.2995,
+          "p95_us": 1705.96,
+          "p99_us": 2076.153,
+          "fallback_p50_us": 2055.0435
+        },
+        "host_branch": {
+          "p50_us": 959.3115,
+          "p95_us": 2313.521,
+          "p99_us": 2404.364,
+          "fallback_p50_us": 2372.2295
+        }
+      }
+    },
+    {
+      "round": 3,
+      "gpu": {
+        "cublas_graph": {
+          "p50_us": 1369.231999,
+          "p95_us": 1377.120018,
+          "p99_us": 1388.15999,
+          "fallback_p50_us": 1371.407986
+        },
+        "if_graph": {
+          "p50_us": 660.896003,
+          "p95_us": 677.856028,
+          "p99_us": 2034.399986,
+          "fallback_p50_us": 2023.55206
+        }
+      },
+      "wall": {
+        "cublas_graph": {
+          "p50_us": 1403.583,
+          "p95_us": 1424.329,
+          "p99_us": 1512.097,
+          "fallback_p50_us": 1411.263
+        },
+        "if_graph": {
+          "p50_us": 695.515,
+          "p95_us": 913.278,
+          "p99_us": 2069.395,
+          "fallback_p50_us": 2057.5145
+        },
+        "host_branch": {
+          "p50_us": 936.65,
+          "p95_us": 1766.955,
+          "p99_us": 2366.057,
+          "fallback_p50_us": 2348.9325
+        }
+      }
+    }
+  ]
+}

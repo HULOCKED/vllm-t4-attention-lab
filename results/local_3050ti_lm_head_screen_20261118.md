@@ -88,3 +88,30 @@ python benchmarks/bench_lm_head_screen.py \
   --decode-snapshot dist/qwen05b_snapshot \
   --output dist/lm_head_screen_qwen_decode.json
 ```
+
+## CUDA Graph 设备端回退
+
+为消除主机读取认证标志的同步，新原型在同一张图里执行 Triton 筛选，再用 CUDA Graph IF 节点读取 GPU 布尔标志。只有未认证时才执行原始 FP16 cuBLAS 投影和 argmax，并覆盖候选 token ID。每次 replay 都重新计算标志。额外的验证图在分支体中写入一个 GPU 标记，以检查实际是否进入回退。计时图取消标记写入。
+
+测试包含旧的主机分支、cuBLAS Graph 和带 IF 节点的 Graph。三轮轮换顺序，检查 256 个真实 Decode 激活和全零并列输入，分别统计认证通过、实际回退和所有真实输入。T4 的 PyTorch 2.14.0+cu130 通过条件节点探针、带分支标记的 replay 校验和 token ID 对照。244/256 个真实输入通过认证，12/256 个实际回退。全零样本验证分支切换和并列时返回索引 0，未纳入计时。WSL RTX 3050 Ti 的 PyTorch 2.7.1+cu118 未提供条件节点捕获接口，能力探针在本机停在导出符号检查。 [CUDA 条件节点](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html) · [PyTorch 2.14 条件节点实现](https://github.com/pytorch/pytorch/blob/v2.14.0/torch/_higher_order_ops/cudagraph_conditional_nodes.py)
+
+T4 上每轮每条路径计时 256 个真实输入。下表取三轮同一指标的中位数，单位为 ms。GPU 时间使用 CUDA event，wall time 计入 CPU 提交和完成等待。
+
+| 测量 | cuBLAS + argmax Graph | 筛选 + CPU 分支 | 筛选 + CUDA Graph IF |
+|---|---:|---:|---:|
+| GPU P50 | 1.369 | — | 0.659 |
+| GPU P99 | 1.388 | — | 2.034 |
+| Wall P50 | 1.404 | 0.939 | 0.696 |
+| Wall P95 | 1.428 | 2.262 | 0.913 |
+| Wall P99 | 1.512 | 2.404 | 2.076 |
+| 12 个实际回退样本的 Wall P50 | 1.411 | 2.372 | 2.058 |
+
+Graph IF 相对原版 Graph 的 wall P50 降低约 50.4%，相对相同筛选算法的 CPU 分支实现降低 25.9%。与原版相比，wall P99 升高约 37.3%，因为回退仍需付出筛选和完整投影两部分耗时。4.7% 的回退比例接近 P95 分界，IF 方案三轮的 wall P95 在 0.818–1.706 ms 之间，不能据此承诺稳定的服务 P95 收益。本地归档保存了逐轮统计与回退输入索引，原始逐样本 JSON 的 Colab 运行时路径见归档。 [T4 实验数据](artifacts/lm_head_screen_20261118/graph_fallback_t4_20261126.json)
+
+固定 vLLM 版本的 `run_fullgraph` 回放用于模型前向，LM head 位于其后独立的 `sample_tokens → sample → compute_sample_logits` 调用链。因此服务接入应把单行贪心路径作为独立采样图验证，并在选路时排除需要完整 logits 的请求。独立 benchmark 无法衡量采样图接入后的服务 TPOT。 [模型前向 CUDA Graph](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/worker/gpu/model_runner.py#L2097) · [采样路径](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/worker/gpu/model_runner.py#L2246)
+
+```bash
+python cloud/make_lm_head_screen_reduce_colab.py --graph-fallback \
+  --output dist/lm_head_graph_fallback_colab.py
+python benchmarks/bench_lm_head_graph_fallback.py --probe-only
+```
