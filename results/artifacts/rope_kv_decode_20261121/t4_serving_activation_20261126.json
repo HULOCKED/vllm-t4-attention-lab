@@ -1,0 +1,105 @@
+{
+  "report": {
+    "status": "PASS",
+    "packages": {
+      "vllm": "0.33.0rc1.dev477+gbe09292f0",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0"
+    },
+    "gpu": "Tesla T4",
+    "smoke": false,
+    "activation_probe": {
+      "trace": {
+        "steps": [
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 5856.962,
+            "rope_kv_us": 131.869
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 5855.843,
+            "rope_kv_us": 131.936
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 5862.691,
+            "rope_kv_us": 131.80700000000002
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 5863.523,
+            "rope_kv_us": 131.904
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 7629.039,
+            "rope_kv_us": 131.041
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 11183.882,
+            "rope_kv_us": 130.847
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 5861.475,
+            "rope_kv_us": 131.905
+          },
+          {
+            "fused": 24,
+            "rope": 0,
+            "cache": 0,
+            "graph_fused": 24,
+            "gate_up": 24,
+            "duration_us": 8985.538,
+            "rope_kv_us": 130.87900000000002
+          }
+        ],
+        "graph_launches": 8,
+        "decode_median_us": 5863.107,
+        "rope_kv_median_us": 131.83800000000002,
+        "prefill_has_fused": false
+      },
+      "markers": [
+        "ROPE_KV_OVERLAY_LOADED /content/rope_kv_decode_cr9apmyw/rope_kv_ksz_8j2z/python_overlay ",
+        "Capturing CUDA graphs (FULL):   0%|          | 0/1 [00:00<?, ?it/s]ROPE_KV_DECODE_ACTIVE /content/rope_kv_decode_cr9apmyw/rope_kv_ksz_8j2z/python_overlay mode=NONE cache=(4096, 128, 256, 1)"
+      ],
+      "passed": true
+    },
+    "source_unchanged": true
+  },
+  "archive": {
+    "colab_path": "/content/rope_kv_decode_cr9apmyw/serving.zip",
+    "size_bytes": 161512,
+    "sha256": "8ad0693ad8861c6aead124159d7e1820bfea58c7cae040cc54fc92ddd2f2b94d"
+  }
+}

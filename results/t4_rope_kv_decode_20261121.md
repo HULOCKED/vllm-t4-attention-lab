@@ -74,3 +74,21 @@ python cloud/make_rope_kv_decode_colab.py --serving --activation-probe \
 ```
 
 激活检查跳过微基准，启动一个候选服务，预热后采集一个 128 token 输入、9 token 输出的请求。通过标准为 8 个 CUDA Graph Decode 步均各执行 24 次融合 kernel，保留全部原生 gate/up 投影，并在 trace 中确认没有 eager Prefill 融合。完整输出回归和 TPOT 测量仍使用 A/B/A。
+
+## 2026-11-26 · T4 服务激活
+
+固定 wheel 的 T4 实际服务通过激活检查。启动日志记录捕获期间 `mode=NONE` 和 cache 步幅 `(4096,128,256,1)`。8 个 Decode 步均回放了 CUDA Graph，每步包含 24 次融合 kernel 和 24 次原生 gate/up 投影。原生 RoPE、原生 KV 写入调用在这 8 步内均为 0，128 token 的 eager Prefill 未使用融合。安装源码 SHA 校验通过。
+
+融合 kernel 每步合计中位耗时为 131.84 µs。该数字来自单臂激活检查，完整 Decode 步跨度在同一请求内也明显波动。微基准估算的收益仍需同一运行时的原版、融合版和恢复原版进行对照。 [激活报告与原始 ZIP 校验值](artifacts/rope_kv_decode_20261121/t4_serving_activation_20261126.json)
+
+## 2026-11-26 · 同一 T4 的服务 A/B/A
+
+复用通过激活检查的同一运行时、固定 vLLM wheel 和模型。A1 为原版，B 为融合版，A2 恢复原版。每臂预热后计时 24 条自然提示词和 24 条固定 128 token 提示词，共 144 次请求。相同请求的完整生成 token 序列在三臂间一致，安装源码校验通过。每臂另外采一条 128 输入 / 9 输出的诊断请求。
+
+| 指标 | A1 | B | A2 | 相对两次基线均值下降 |
+|---|---:|---:|---:|---:|
+| 24 层 RoPE + KV 写入 GPU 中位耗时（µs/步） | 122.543 | 68.926 | 127.423 | **44.85%** |
+| 自然提示词 TPOT P50（ms/token） | 5.591 | 5.513 | 5.706 | 2.40% |
+| 固定 128 token TPOT P50（ms/token） | 5.659 | 5.630 | 5.749 | 1.29% |
+
+B 组的 8 个诊断步中，每步 24 次融合 kernel 均由 CUDA Graph 回放，保留 24 次原生 gate/up 投影，未重复执行原生 RoPE 或 KV 写入。融合每步节省约 56 µs，两个基线的目标 kernel 时间差约 4.88 µs。端到端两次基线的 P50 差分别为 2.03% 和 1.58%，整步 GPU 跨度的两次基线也有明显波动。当前实证支持目标 kernel 降时约 45%、逐 token 对照通过，服务 TPOT 仅报告本轮观测值。 [完整报告与原始 ZIP 校验值](artifacts/rope_kv_decode_20261121/t4_serving_aba_20261126.json)
