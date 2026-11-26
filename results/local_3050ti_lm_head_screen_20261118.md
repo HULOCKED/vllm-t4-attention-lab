@@ -43,6 +43,41 @@ CUDA event 计时中，32 行配置的代表性快路径在两轮分别比对应
 
 后续用等大小读取对照验证了权重读取的代价，并实测了可捕获为 CUDA Graph 的 12 位无损表示。 [访存归因与无损原型](local_3050ti_lm_head_traffic_20261118.md)
 
+## 2026-11-26 · 筛选区间分块归约
+
+重新读取单路 vLLM 的 A1/A2 rank0 GPU trace。两臂中，`grid=(9496,1,1)` 的全词表 GEMV 均调用 9 次，单次中位耗时分别为 1.332 和 1.331 ms。选择复查 LM head 筛选开销。原筛选在两次打分后把全词表上下界交给 PyTorch 做全局归约和 top-k。候选在 Triton block 内先归约，最终只遍历每块的赢家下界、索引以及排除该赢家后的对手上界。比较仍使用原来的 FP16 舍入区间。最大下界没有严格超过其他 token 的上界时，走同一 cuBLAS FP16 投影和 argmax。 [T4 基线原始 trace](artifacts/gate_up_swiglu_20261119/t4_serving_aba.zip)
+
+本地用 8 条请求的 256 个 Qwen Decode 激活，在相同 INT8 权重和同一输入上对照两种归约与 cuBLAS。16 行和 32 行配置均精确匹配旧筛选的 245 次认证和 11 次回退，所有输出 token ID 均匹配 cuBLAS。全零输入触发回退，返回并列中的首个 token ID。三轮按输入轮换三条路径的先后顺序。表中 P50/P95 取三轮对应统计量的中位数，单位为 ms。
+
+| 每块行数 | 指标 | cuBLAS + argmax | 旧全向量筛选 | 新分块筛选 |
+|---:|---|---:|---:|---:|
+| 16 | 完整路径 P50 | 1.531 | 1.263 | 1.108 |
+| 32 | 完整路径 P50 | 1.396 | 1.131 | 0.994 |
+| 32 | 完整路径 P95 | 1.452 | 1.504 | 1.362 |
+| 32 | GPU Graph 中位时间 | 1.465 | 0.890 | 0.855 |
+
+完整路径计入主机读取认证结果和 FP16 回退。32 行配置相对旧筛选的 P50 降低约 12.2%，相对 cuBLAS 降低约 28.8%。按认证结果分组，32 行候选的快路径中位数为 0.994 ms，回退为 2.410 ms，后者仍高于该组原生的 1.393 ms。独立 GPU Graph 测量固定输入，仅测筛选和认证自身。候选保持为独立 LM head 贪心原型，服务接入仍需处理运行时回退。 [RTX 3050 Ti 原始逐样本数据](artifacts/lm_head_screen_20261118/block_reduce_local_20261126.json)
+
+### Tesla T4 复测
+
+Colab Tesla T4 使用 PyTorch 2.14.0+cu130、Triton 3.8.0、Transformers 5.22.2，以及同一 Qwen 模型快照和提示词。使用各自环境中的模型生成激活。两种块大小在三轮内均与当前环境的 cuBLAS 逐输入匹配，244/256 个输入通过认证，12/256 走原版回退。全零并列用例通过。下表采用与本地相同的统计口径，单位为 ms。
+
+| 每块行数 | 指标 | cuBLAS + argmax | 旧全向量筛选 | 新分块筛选 |
+|---:|---|---:|---:|---:|
+| 16 | 完整路径 P50 | 1.400 | 0.939 | 0.872 |
+| 16 | 完整路径 P95 | 1.437 | 1.472 | 1.103 |
+| 16 | GPU Graph 中位时间 | 1.372 | 0.765 | 0.631 |
+| 32 | 完整路径 P50 | 1.407 | 0.987 | 0.938 |
+| 32 | 完整路径 P95 | 1.433 | 1.899 | 2.237 |
+
+T4 上选 16 行作为后续原型配置。相对原 cuBLAS 路径，完整路径 P50 降低 37.7%，相对同量化数据的旧筛选降低 7.1%，后者隔离了分块归约的收益。32 行配置相对 cuBLAS 的 P50 降低 33.3%，P95 升高 56.1%，三轮 P95 范围为 1.066–2.301 ms。回退比例为 4.7%，接近 P95 的分位边界。当前测的是从单个 hidden state 到贪心 token ID 的完整独立路径，优化的 vLLM 服务 TPOT 尚未测量。 [T4 逐轮计时及 Colab 原始数据校验值](artifacts/lm_head_screen_20261118/block_reduce_t4_20261126.json)
+
+```bash
+python benchmarks/bench_lm_head_screen_reduce.py --snapshot dist/qwen05b_snapshot \
+  --output dist/lm_head_screen_reduce_local.json
+python cloud/make_lm_head_screen_reduce_colab.py --output dist/lm_head_screen_reduce_colab.py
+```
+
 ### 复现
 
 准备 [Qwen 固定版本本地快照](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)，包含模型配置、分词器、生成配置和 `model.safetensors`。本轮 checkpoint SHA256 为 `fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe`。

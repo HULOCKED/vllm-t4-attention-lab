@@ -28,8 +28,10 @@ DECODE_PROMPTS = (
 
 @triton.jit
 def _score_bounds(X, Q, SCALE, RADIUS, X_NORM, LOW, HIGH, N: tl.constexpr,
-                  K: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr):
-    rows = tl.program_id(0) * BLOCK_R + tl.arange(0, BLOCK_R)
+                  K: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr,
+                  BLOCK_REDUCE: tl.constexpr = False):
+    block = tl.program_id(0)
+    rows = block * BLOCK_R + tl.arange(0, BLOCK_R)
     cols = tl.arange(0, BLOCK_K)
     x = tl.load(X + cols, cols < K, 0).to(tl.float32)
     weights = tl.load(Q + rows[:, None] * K + cols[None, :],
@@ -38,14 +40,20 @@ def _score_bounds(X, Q, SCALE, RADIUS, X_NORM, LOW, HIGH, N: tl.constexpr,
     radius = tl.load(RADIUS + rows, rows < N, 0)
     dot = tl.sum(weights * x[None, :], 1) * scale
     error = tl.load(X_NORM) * radius
-    tl.store(LOW + rows, dot - error, rows < N)
+    if BLOCK_REDUCE:
+        lower_fp16 = (dot - error).to(tl.float16).to(tl.float32)
+        tl.store(LOW + block, tl.max(tl.where(rows < N, lower_fp16, float('-inf')), 0))
+    else:
+        tl.store(LOW + rows, dot - error, rows < N)
     tl.store(HIGH + rows, dot + error, rows < N)
 
 
 @triton.jit
 def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
-                   K: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr):
-    rows = tl.program_id(0) * BLOCK_R + tl.arange(0, BLOCK_R)
+                   K: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr,
+                   BLOCK_REDUCE: tl.constexpr = False, BLOCK_ID=None, BLOCK_UPPER=None, BLOCK_RIVAL=None):
+    block = tl.program_id(0)
+    rows = block * BLOCK_R + tl.arange(0, BLOCK_R)
     upper = tl.load(HIGH + rows, rows < N, float('-inf')).to(tl.float32)
     eligible = (rows < N) & (upper >= tl.load(THRESHOLD))
     lower = tl.full((BLOCK_R,), float('-inf'), tl.float32)
@@ -58,8 +66,37 @@ def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
         margin = tl.load(X_NORM) * tl.load(RADIUS + rows, eligible, 0)
         lower = tl.where(eligible, score - margin, lower)
         upper = tl.where(eligible, score + margin, upper)
-    tl.store(LOW + rows, lower, rows < N)
-    tl.store(HIGH + rows, upper, rows < N)
+    if BLOCK_REDUCE:
+        # Compare the same FP16 endpoints as the original full-vector path.
+        lower = lower.to(tl.float16).to(tl.float32)
+        upper = upper.to(tl.float16).to(tl.float32)
+        local_lower = tl.max(lower, 0)
+        local_id = tl.min(tl.where((rows < N) & (lower == local_lower), rows, N), 0)
+        tl.store(LOW + block, local_lower)
+        tl.store(BLOCK_ID + block, local_id)
+        tl.store(BLOCK_UPPER + block, tl.max(upper, 0))
+        tl.store(BLOCK_RIVAL + block, tl.max(tl.where(rows != local_id, upper, float('-inf')), 0))
+    else:
+        tl.store(LOW + rows, lower, rows < N)
+        tl.store(HIGH + rows, upper, rows < N)
+
+
+@triton.jit
+def _certify_blocks(NORM, LOW, IDS, UPPER, RIVAL, WINNER, CERTIFIED,
+                    N: tl.constexpr, TILES: tl.constexpr, BLOCK: tl.constexpr):
+    offsets = tl.arange(0, BLOCK)
+    valid = offsets < TILES
+    low = tl.load(LOW + offsets, valid, float('-inf')).to(tl.float32)
+    ids = tl.load(IDS + offsets, valid, N)
+    best = tl.max(low, 0)
+    winner = tl.min(tl.where(low == best, ids, N), 0)
+    upper = tl.load(UPPER + offsets, valid & (ids != winner), float('-inf')).to(tl.float32)
+    rival = tl.load(RIVAL + offsets, valid & (ids == winner), float('-inf')).to(tl.float32)
+    other = tl.maximum(tl.max(upper, 0), tl.max(rival, 0))
+    norm = tl.load(NORM)
+    finite = (tl.abs(norm) < float('inf')) & (tl.abs(best) < float('inf')) & (tl.abs(other) < float('inf'))
+    tl.store(WINNER, winner)
+    tl.store(CERTIFIED, finite & (best > other))
 
 
 def prepare_weights(weight):
@@ -102,6 +139,26 @@ def screen(x, weight, prepared, block_rows):
     return winner, certified
 
 
+def screen_block_reduce(x, weight, prepared, block_rows):
+    q, scale, radius, exact_radius = prepared
+    n, k = q.shape
+    tiles = triton.cdiv(n, block_rows)
+    high = torch.empty(n, dtype=torch.float16, device=x.device)
+    low, upper, rival = torch.empty((3, tiles), dtype=torch.float16, device=x.device).unbind()
+    indices = torch.empty(tiles, dtype=torch.int32, device=x.device)
+    winner = torch.empty((), dtype=torch.int64, device=x.device)
+    certified = torch.empty((), dtype=torch.bool, device=x.device)
+    norm = (1.0001 * x.double().norm()).float()
+    block_k = triton.next_power_of_2(k)
+    _score_bounds[(tiles,)](x, q, scale, radius, norm, low, high, n, k, block_rows, block_k, True, num_warps=4)
+    threshold = low.max()
+    _refine_bounds[(tiles,)](x, weight, norm, exact_radius, threshold, low, high, n, k, block_rows, block_k,
+                             True, indices, upper, rival, num_warps=4)
+    _certify_blocks[(1,)](norm, low, indices, upper, rival, winner, certified, n, tiles,
+                          triton.next_power_of_2(tiles), num_warps=8)
+    return winner, certified
+
+
 def greedy(x, weight, prepared, block_rows):
     winner, certified = screen(x, weight, prepared, block_rows)
     return winner if bool(certified) else (x @ weight.t()).argmax()
@@ -125,9 +182,11 @@ def collect_decode_inputs(snapshot, steps):
     handle = model.model.register_forward_hook(capture_decode_row)
     try:
         for prompt in DECODE_PROMPTS:
-            prompt_ids = tokenizer.apply_chat_template(
+            encoded = tokenizer.apply_chat_template(
                 [{'role': 'user', 'content': prompt}], add_generation_prompt=True, return_tensors='pt'
-            ).cuda()
+            )
+            # Transformers versions can return a tensor or a BatchEncoding.
+            prompt_ids = (encoded if isinstance(encoded, torch.Tensor) else encoded['input_ids']).cuda()
             model.generate(input_ids=prompt_ids, attention_mask=torch.ones_like(prompt_ids),
                            do_sample=False, temperature=1.0, top_p=1.0, top_k=50,
                            min_new_tokens=steps + 1, max_new_tokens=steps + 1)
