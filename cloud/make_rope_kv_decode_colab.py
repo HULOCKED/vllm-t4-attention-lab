@@ -64,15 +64,24 @@ if {serving!r}:
         command.append('--activation-probe')
     elif {smoke!r}:
         command.append('--smoke')
-    run = subprocess.run(command)
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, bufsize=1) as run:
+        for line in run.stdout:
+            print(line, end='', flush=True)
+        returncode = run.wait()
     report_path = output / 'report.json'
+    report = None
     if report_path.is_file():
-        print('ROPE_KV_SERVING_EVIDENCE', json.dumps(json.loads(report_path.read_text())), flush=True)
+        report = json.loads(report_path.read_text())
+        print('ROPE_KV_SERVING_EVIDENCE', json.dumps(report), flush=True)
     archive = output.with_suffix('.zip')
     if archive.is_file():
         data = archive.read_bytes()
         print('ROPE_KV_SERVING_ARCHIVE', archive, len(data), hashlib.sha256(data).hexdigest(), flush=True)
-    run.check_returncode()
+    if returncode:
+        raise subprocess.CalledProcessError(returncode, command)
+    if report is None or report.get('status') != 'PASS':
+        raise RuntimeError('RoPE/KV service verification did not pass; see report and archive above.')
 '''
 
 

@@ -64,6 +64,8 @@ python cloud/make_rope_kv_decode_colab.py --serving --output dist/rope_kv_servin
 
 第一次 T4 服务运行完成 A1 和 B 各 48 个请求。两个 arm 的 8 个诊断步都执行了 24 次原生 RoPE 和 24 次原生 KV 写入，融合 kernel 调用数为 0。B 的输出与 A1 一致，实验在激活检查处中止，A2 未执行。该轮服务耗时只能作为回退诊断，无法估计融合对 TPOT 的影响。 [服务回退数据](artifacts/rope_kv_decode_20261121/t4_serving_fallback.json)
 
+A1 的诊断步中位跨度为 4,089.79 µs，RoPE 加 KV 写入占 126.05 µs，各步内占比的中位数为 3.09%。交错布局微基准按同轮配对计算，4 warps 将这段耗时降低 45.94%。若该比例能转移到服务、且其余 GPU 工作及间隔保持相同，预期可节省约 58 µs/步，约为原 Decode GPU 跨度的 1.4%。这一估算也与端到端计时的量级有关，A1 的自然提示词 TPOT P50 为 5.51 ms/token，58 µs 约占 1.05%。A/B/A 应同时比较目标 kernel 耗时和 TPOT，用两次基线的差异判断端到端变化是否超出波动。 [微基准逐轮数据](artifacts/rope_kv_decode_20261121/t4_native_triton_interleaved.json) · [原版服务 trace 摘要](artifacts/rope_kv_decode_20261121/t4_serving_fallback.json)
+
 固定版本 GPU Model Runner V2 在外层 CUDA Graph 捕获中向模型传入 `CUDAGraphMode.NONE`。原条件要求 `FULL`，因此会在这条捕获路径上回退。适配器改为查询当前 CUDA stream 的捕获状态，并继续检查后端、单 token、FP16 和 KV cache 布局。固定版本也允许同一层的相邻 KV 页之间插入其他层的页，因此步幅约束按页内布局与页之间不重叠来判断。RTX 3050 Ti 上用模拟 ForwardContext 驱动真实 CUDA Graph，通过 4 组捕获及 12 次逐位重放，覆盖紧凑和跨层间隔的 cache、页边界、负 slot 及多 token 回退。T4 服务端的修复效果等待一次只启动 B 的激活检查。 [固定版本 CUDA Graph 源码](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/worker/gpu/cudagraph_utils.py) · [固定版本 KV cache 视图](https://github.com/vllm-project/vllm/blob/be09292f0904ae594c5eeca401a926baefb90be5/vllm/v1/kv_cache_interface.py)
 
 ```bash
