@@ -143,11 +143,11 @@ def epilogue_bit_check(cubin):
     return dict(finite_gate_encodings=gates.numel(), by_up=by_up)
 
 
-def write_model_overlay(source, directory, modified, modules):
+def write_model_overlay(source, directory, modified, modules, *, relative=SOURCE):
     overlay = directory / 'python_overlay'
     destination = overlay / 'vllm'
-    current = source.parents[len(SOURCE.parts) - 1]
-    for component in SOURCE.parts:
+    current = source.parents[len(relative.parts) - 1]
+    for component in relative.parts:
         destination.mkdir(parents=True)
         for entry in current.iterdir():
             if entry.name not in (component, '__pycache__'):
@@ -281,7 +281,8 @@ def decode_workload(workload, smoke):
                          for i in range(count)], fixed_128=make_requests('decode_c1', count, 20261119))
 
 
-def run_decode_aba(groups, directory, port, overlay, *, marker, analyze_trace, log_prefix='QWEN_MMA'):
+def run_decode_aba(groups, directory, port, overlay, *, marker, analyze_trace, log_prefix='QWEN_MMA',
+                   control_overlay=None, check_protected=None):
     from bench_serving_stream import send_request, summary
     from run_serving_stage1 import capture, save_json, serving
 
@@ -293,7 +294,7 @@ def run_decode_aba(groups, directory, port, overlay, *, marker, analyze_trace, l
         command = serving_args(target, port)
         save_json(target / 'command.json', command)
         print(f'{log_prefix}_ARM', arm, flush=True)
-        with serving(target, port, command, overlay if arm == 'B' else None, overlay_marker=marker):
+        with serving(target, port, command, overlay if arm == 'B' else control_overlay, overlay_marker=marker):
             for name, requests in groups.items():
                 for request in requests[:2]:
                     send_request(request, port, f'{arm}-{name}-warm', time.perf_counter_ns())
@@ -319,6 +320,9 @@ def run_decode_aba(groups, directory, port, overlay, *, marker, analyze_trace, l
             save_json(target / 'trace-summary.json', observed)
             print(f'{log_prefix}_TRACE', arm, json.dumps(observed), flush=True)
             arms[arm] = dict(groups=outcome, trace=observed)
+            if check_protected is not None:
+                arms[arm]['protected'] = check_protected(
+                    request, port, target, arm, rank0.parent)
     return arms
 
 

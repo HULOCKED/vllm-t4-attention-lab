@@ -1,0 +1,293 @@
+{
+  "colab_report": "/content/lm_head_graph_serving_byz7m6i_/serving/report.json",
+  "colab_archive": "/content/lm_head_graph_serving_byz7m6i_/serving.zip",
+  "runner_sha256": "9cf1ec821ad299a9148d54264950af70f99e98802351150b2a0a3a4b6eb928a4",
+  "status": "PASS",
+  "smoke": false,
+  "gpu": "Tesla T4",
+  "driver": "580.82.07",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0"
+  },
+  "timings": {
+    "natural": {
+      "tpot_p50_ms": {
+        "A1": 5.500223349206349,
+        "B": 4.828658619047619,
+        "A2": 5.641530825396826
+      },
+      "baseline_drift_fraction": 0.02536539111813773,
+      "relative_tpot_reduction": 0.13323188729936292,
+      "faster_than_both": true
+    },
+    "fixed_128": {
+      "tpot_p50_ms": {
+        "A1": 5.578337619047619,
+        "B": 4.874804349206349,
+        "A2": 5.713640626984127
+      },
+      "baseline_drift_fraction": 0.023964447147966538,
+      "relative_tpot_reduction": 0.13658984404801444,
+      "faster_than_both": true
+    }
+  },
+  "arms": {
+    "A1": {
+      "groups": {
+        "natural": {
+          "summary": {
+            "requests": 24,
+            "duration_ms": 9326.747667,
+            "req_s": 2.573244270874515,
+            "output_tok_s": 164.68763333596897,
+            "ttft_ms": {
+              "p50": 37.41042,
+              "p95": 62.78002239999998
+            },
+            "tpot_ms": {
+              "p50": 5.500223349206349,
+              "p95": 5.533140973809523
+            },
+            "stream_gap_ms": {
+              "p50": 5.534345499999979,
+              "p95": 7.178144750000012
+            },
+            "e2e_ms": {
+              "p50": 383.673719,
+              "p95": 407.9997398
+            },
+            "multi_token_chunks": 0
+          },
+          "mismatches": []
+        },
+        "fixed_128": {
+          "summary": {
+            "requests": 24,
+            "duration_ms": 9313.395179,
+            "req_s": 2.5769334961879,
+            "output_tok_s": 164.9237437560256,
+            "ttft_ms": {
+              "p50": 36.648675,
+              "p95": 38.009416249999994
+            },
+            "tpot_ms": {
+              "p50": 5.578337619047619,
+              "p95": 5.6032634055555555
+            },
+            "stream_gap_ms": {
+              "p50": 5.61304699999998,
+              "p95": 6.868635849999992
+            },
+            "e2e_ms": {
+              "p50": 388.09425,
+              "p95": 389.69175935
+            },
+            "multi_token_chunks": 0
+          },
+          "mismatches": []
+        }
+      },
+      "trace": {
+        "scans": 0,
+        "scans_in_graph": 0,
+        "cuBLAS_vocab": 9,
+        "cuBLAS_vocab_us": 11996.76,
+        "graph_launches": 8
+      },
+      "protected": {
+        "trace": {
+          "scans": 0,
+          "scans_in_graph": 0,
+          "cuBLAS_vocab": 9,
+          "cuBLAS_vocab_us": 11989.849,
+          "graph_launches": 8
+        },
+        "tokens": [
+          82,
+          11,
+          330,
+          82,
+          899,
+          341,
+          220,
+          442,
+          220
+        ]
+      }
+    },
+    "B": {
+      "groups": {
+        "natural": {
+          "summary": {
+            "requests": 24,
+            "duration_ms": 8228.573768,
+            "req_s": 2.9166658374423653,
+            "output_tok_s": 186.66661359631138,
+            "ttft_ms": {
+              "p50": 35.773818500000004,
+              "p95": 45.1308718
+            },
+            "tpot_ms": {
+              "p50": 4.828658619047619,
+              "p95": 4.87117725
+            },
+            "stream_gap_ms": {
+              "p50": 4.831785499999981,
+              "p95": 6.257239399999988
+            },
+            "e2e_ms": {
+              "p50": 340.956064,
+              "p95": 352.75813905
+            },
+            "multi_token_chunks": 0
+          },
+          "mismatches": []
+        },
+        "fixed_128": {
+          "summary": {
+            "requests": 24,
+            "duration_ms": 8297.387528,
+            "req_s": 2.892476688477024,
+            "output_tok_s": 185.11850806252954,
+            "ttft_ms": {
+              "p50": 36.9085645,
+              "p95": 44.17380255
+            },
+            "tpot_ms": {
+              "p50": 4.874804349206349,
+              "p95": 4.928069838095238
+            },
+            "stream_gap_ms": {
+              "p50": 4.900059000000002,
+              "p95": 6.108911099999988
+            },
+            "e2e_ms": {
+              "p50": 344.49595850000003,
+              "p95": 352.40626380000003
+            },
+            "multi_token_chunks": 0
+          },
+          "mismatches": []
+        }
+      },
+      "trace": {
+        "scans": 8,
+        "scans_in_graph": 8,
+        "cuBLAS_vocab": 2,
+        "cuBLAS_vocab_us": 2675.42,
+        "graph_launches": 16
+      },
+      "protected": {
+        "trace": {
+          "scans": 0,
+          "scans_in_graph": 0,
+          "cuBLAS_vocab": 9,
+          "cuBLAS_vocab_us": 11995.851999999999,
+          "graph_launches": 8
+        },
+        "tokens": [
+          82,
+          11,
+          330,
+          82,
+          899,
+          341,
+          220,
+          442,
+          220
+        ]
+      }
+    },
+    "A2": {
+      "groups": {
+        "natural": {
+          "summary": {
+            "requests": 24,
+            "duration_ms": 9488.685425,
+            "req_s": 2.529328239375161,
+            "output_tok_s": 161.8770073200103,
+            "ttft_ms": {
+              "p50": 37.608337,
+              "p95": 51.99969564999999
+            },
+            "tpot_ms": {
+              "p50": 5.641530825396826,
+              "p95": 5.670037722222221
+            },
+            "stream_gap_ms": {
+              "p50": 5.672087500000018,
+              "p95": 7.191653700000001
+            },
+            "e2e_ms": {
+              "p50": 393.99021300000004,
+              "p95": 403.05710930000004
+            },
+            "multi_token_chunks": 0
+          },
+          "mismatches": []
+        },
+        "fixed_128": {
+          "summary": {
+            "requests": 24,
+            "duration_ms": 9622.72241,
+            "req_s": 2.4940966784055862,
+            "output_tok_s": 159.62218741795752,
+            "ttft_ms": {
+              "p50": 37.319221,
+              "p95": 50.477818899999995
+            },
+            "tpot_ms": {
+              "p50": 5.713640626984127,
+              "p95": 5.735720727777777
+            },
+            "stream_gap_ms": {
+              "p50": 5.768338500000013,
+              "p95": 7.313566600000028
+            },
+            "e2e_ms": {
+              "p50": 398.14218700000004,
+              "p95": 411.238511
+            },
+            "multi_token_chunks": 0
+          },
+          "mismatches": []
+        }
+      },
+      "trace": {
+        "scans": 0,
+        "scans_in_graph": 0,
+        "cuBLAS_vocab": 9,
+        "cuBLAS_vocab_us": 12000.062,
+        "graph_launches": 8
+      },
+      "protected": {
+        "trace": {
+          "scans": 0,
+          "scans_in_graph": 0,
+          "cuBLAS_vocab": 9,
+          "cuBLAS_vocab_us": 12001.755000000001,
+          "graph_launches": 8
+        },
+        "tokens": [
+          82,
+          11,
+          330,
+          82,
+          899,
+          341,
+          220,
+          442,
+          220
+        ]
+      }
+    }
+  },
+  "source_unchanged": true,
+  "token_ids_match": true,
+  "protected_logits_path": true,
+  "activation": true,
+  "protected_logprobs_steps": 9,
+  "protected_logprob_arrays_identical": true
+}

@@ -115,3 +115,23 @@ python cloud/make_lm_head_screen_reduce_colab.py --graph-fallback \
   --output dist/lm_head_graph_fallback_colab.py
 python benchmarks/bench_lm_head_graph_fallback.py --probe-only
 ```
+
+### vLLM 服务验证
+
+在固定版本 MRV2 的 `sample` 中接入独立 CUDA Graph。仅对单请求、单 token、无 Prefill 的贪心步启用。请求需使用默认 logits 处理方式，且无 grammar、logprobs、采样 mask 或 trace replay。服务回退直接调用原版 `compute_sample_logits` 和 vLLM 贪心采样。每次 replay 后把 token 复制到独立输出张量，供异步响应读取。
+
+实验使用隔离的 Python overlay。A1、B、A2 均关闭 cuBLAS FP16 reduced-precision reduction，只有 B 启用条件图。使用 Tesla T4、vLLM `be09292f0`、PyTorch 2.14.0+cu130、Triton 3.8.0、512 MiB KV cache，单路流式请求连续完成后再提交下一条。两组每臂各 24 条，每条固定生成 64 个 token。性能指标来自未开启 profiler 的请求。
+
+| 工作负载 | TPOT P50 A1 → B → A2（ms） | B 对两基线均值 | TPOT P95 A1 → B → A2（ms） | B 输出吞吐 |
+|---|---:|---:|---:|---:|
+| 自然提示词 | 5.500 → 4.829 → 5.642 | −13.32% | 5.533 → 4.871 → 5.670 | 186.67 tok/s（+14.32%） |
+| 固定 128 token 输入 | 5.578 → 4.875 → 5.714 | −13.66% | 5.603 → 4.928 → 5.736 | 185.12 tok/s（+14.08%） |
+
+两组 A1/A2 的 TPOT P50 基线漂移分别为 2.54% 和 2.40%。144 条计时请求的 token 序列逐条对齐，48 组对应请求在三臂均一致。另取 128 输入、9 输出的请求采 trace。B 的 8 个 Decode 步各录得一次图内 INT8 扫描，全词表 cuBLAS 调用由 A1/A2 的各 9 次降至 B 的 2 次。结合保护条件，这对应 Prefill 的原版投影和 1 次 Decode 回退。需要 top-5 logprobs 的同一请求在三臂均有 9 次 cuBLAS 调用、0 次 INT8 扫描，9 步的 token ID 与每步返回的 logprobs 全部相等。安装目录中的 runner 和 Qwen 源码校验通过。
+
+当前 TPOT P95 是**每条请求平均 TPOT**的跨请求分位，独立实验中的单步回退尾部仍然存在。适用证据覆盖该模型、设备和单路无过滤贪心 Decode。INT8 权重及元数据额外占用约 131.57 MiB，图和临时张量还有额外工作区，服务显存峰值未单独计量。逐请求明细与 trace 的 ZIP 保存在 Colab 运行时，本地归档包含实测汇总和原始路径。 [T4 服务 A/B/A 数据](artifacts/lm_head_screen_20261118/graph_serving_t4_20261126.json)
+
+```bash
+python cloud/make_lm_head_graph_serving_colab.py \
+  --output dist/lm_head_graph_serving_colab.py
+```
