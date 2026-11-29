@@ -1,0 +1,318 @@
+{
+  "device": "Tesla T4",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "transformers": "5.22.2",
+  "graph_if": true,
+  "real_rows": 128,
+  "rounds": 3,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "proof": "Certified IDs, witness branch activation, and guarded replay matched full FP16 GEMM plus argmax, including tie, mixed-row, repeated-input and replay-order cases.",
+  "metrics": [
+    "p50_us",
+    "p95_us"
+  ],
+  "paths": [
+    "fp16_gemm",
+    "shared_screen",
+    "guarded"
+  ],
+  "initial_dot": [
+    {
+      "batch": 2,
+      "tile": 16,
+      "median_of_rounds_us": [
+        [1144.928, 1151.136],
+        [10420.176, 10428.352],
+        [10434.8, 11572.48]
+      ]
+    },
+    {
+      "batch": 2,
+      "tile": 32,
+      "median_of_rounds_us": [
+        [1143.184, 1150.72],
+        [10964.032, 11050.304],
+        [10977.552, 12183.072]
+      ]
+    },
+    {
+      "batch": 2,
+      "tile": 64,
+      "median_of_rounds_us": [
+        [1151.92, 1158.528],
+        [7516.56, 7599.968],
+        [7534.688, 8679.328]
+      ]
+    },
+    {
+      "batch": 4,
+      "tile": 16,
+      "median_of_rounds_us": [
+        [1160.752, 1165.248],
+        [10656.208, 10663.936],
+        [10672.32, 11823.744]
+      ]
+    },
+    {
+      "batch": 4,
+      "tile": 32,
+      "median_of_rounds_us": [
+        [1161.232, 1168.256],
+        [11200.576, 11210.08],
+        [11217.04, 12373.984]
+      ]
+    },
+    {
+      "batch": 4,
+      "tile": 64,
+      "median_of_rounds_us": [
+        [1169.28, 1175.552],
+        [7862.56, 8005.568],
+        [7881.152, 9151.36]
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "mode": "dot",
+      "batch": 2,
+      "tile": 64,
+      "certified_batches": 59,
+      "batches": 64,
+      "certified_rows": 123,
+      "ptx": {
+        "tensor_matrix_instructions": 0,
+        "fp32_fma": 528,
+        "registers": 255,
+        "spills": 60
+      },
+      "gpu_trace_medians_us": {
+        "score": 7080.693,
+        "refine": 203.996,
+        "certify": 3.392
+      },
+      "rounds_us": [
+        [
+          [1152.64, 1158.752],
+          [7441.616, 7516.256],
+          [7456.752, 8546.464]
+        ],
+        [
+          [1152.992, 1169.024],
+          [7450.416, 7525.504],
+          [7459.584, 8605.472]
+        ],
+        [
+          [1152.544, 1159.168],
+          [7488.16, 7593.184],
+          [7521.552, 8694.528]
+        ]
+      ]
+    },
+    {
+      "mode": "dot",
+      "batch": 4,
+      "tile": 64,
+      "certified_batches": 27,
+      "batches": 32,
+      "certified_rows": 123,
+      "ptx": {
+        "tensor_matrix_instructions": 0,
+        "fp32_fma": 528,
+        "registers": 255,
+        "spills": 60
+      },
+      "gpu_trace_medians_us": {
+        "score": 7234.921,
+        "refine": 399.928,
+        "certify": 3.455
+      },
+      "rounds_us": [
+        [
+          [1175.12, 1194.88],
+          [7721.936, 7815.52],
+          [7753.12, 8967.456]
+        ],
+        [
+          [1173.744, 1186.72],
+          [7728.704, 7956.416],
+          [7802.048, 8948.192]
+        ],
+        [
+          [1174.848, 1186.912],
+          [7738.784, 7886.208],
+          [7762.816, 9040]
+        ]
+      ]
+    },
+    {
+      "mode": "simt",
+      "batch": 2,
+      "tile": 16,
+      "certified_batches": 59,
+      "batches": 64,
+      "certified_rows": 123,
+      "ptx": {
+        "tensor_matrix_instructions": 0,
+        "fp32_fma": 160,
+        "registers": 196,
+        "spills": 0
+      },
+      "gpu_trace_medians_us": {
+        "score": 582.996,
+        "refine": 161.181,
+        "certify": 7.616
+      },
+      "rounds_us": [
+        [
+          [1148.768, 1159.84],
+          [869.568, 954.304],
+          [888.976, 2010.88]
+        ],
+        [
+          [1146.08, 1154.88],
+          [835.584, 874.112],
+          [853.808, 1984.64]
+        ],
+        [
+          [1146.736, 1150.848],
+          [868.336, 878.176],
+          [886.256, 2011.136]
+        ]
+      ]
+    },
+    {
+      "mode": "simt",
+      "batch": 2,
+      "tile": 32,
+      "certified_batches": 59,
+      "batches": 64,
+      "certified_rows": 123,
+      "ptx": {
+        "tensor_matrix_instructions": 0,
+        "fp32_fma": 320,
+        "registers": 255,
+        "spills": 94
+      },
+      "gpu_trace_medians_us": {
+        "score": 1780.986,
+        "refine": 222.811,
+        "certify": 4.768
+      },
+      "rounds_us": [
+        [
+          [1165.872, 1173.984],
+          [2032.384, 2049.664],
+          [2048.56, 3195.296]
+        ],
+        [
+          [1164.208, 1169.056],
+          [2031.552, 2043.328],
+          [2046.128, 3196.832]
+        ],
+        [
+          [1163.936, 1174.08],
+          [2028.624, 2046.56],
+          [2046.048, 3199.104]
+        ]
+      ]
+    },
+    {
+      "mode": "simt",
+      "batch": 4,
+      "tile": 16,
+      "certified_batches": 27,
+      "batches": 32,
+      "certified_rows": 123,
+      "ptx": {
+        "tensor_matrix_instructions": 0,
+        "fp32_fma": 320,
+        "registers": 201,
+        "spills": 0
+      },
+      "gpu_trace_medians_us": {
+        "score": 1071.595,
+        "refine": 354.585,
+        "certify": 8.224
+      },
+      "rounds_us": [
+        [
+          [1169.536, 1182.24],
+          [1449.376, 1529.376],
+          [1463.84, 2632.64]
+        ],
+        [
+          [1168.272, 1177.632],
+          [1447.984, 1465.728],
+          [1464.048, 2635.776]
+        ],
+        [
+          [1170.288, 1187.264],
+          [1449.424, 1470.272],
+          [1466.576, 2637.952]
+        ]
+      ]
+    },
+    {
+      "mode": "simt",
+      "batch": 4,
+      "tile": 32,
+      "certified_batches": 27,
+      "batches": 32,
+      "certified_rows": 123,
+      "ptx": {
+        "tensor_matrix_instructions": 0,
+        "fp32_fma": 640,
+        "registers": 255,
+        "spills": 138
+      },
+      "gpu_trace_medians_us": {
+        "score": 3998.028,
+        "refine": 421.303,
+        "certify": 4.512
+      },
+      "rounds_us": [
+        [
+          [1175.968, 1184.096],
+          [4389.36, 4432.48],
+          [4428.064, 5600.32]
+        ],
+        [
+          [1174.432, 1182.528],
+          [4401.952, 4432.288],
+          [4430.64, 5604.64]
+        ],
+        [
+          [1175.888, 1186.752],
+          [4394, 4448.448],
+          [4421.072, 5594.208]
+        ]
+      ]
+    }
+  ],
+  "trace_replays_per_configuration": 5,
+  "colab_raw_reports": [
+    {
+      "run": "dot_initial",
+      "path": "/content/lm_head_batch_screen_gn1q1b3j/lm_head_batch_screen_t4.json",
+      "bytes": 119285,
+      "sha256": "4b87768b2b3791c99d2a116ccd4fef5aa51ef02564c53200cf6daa4e3669750f"
+    },
+    {
+      "run": "dot_profile",
+      "path": "/content/lm_head_batch_screen_im47qzh4/lm_head_batch_screen_t4_dot.json",
+      "bytes": 45900,
+      "sha256": "51abb8d943e1839412e83aea37cbfce9a543429bbf80124cfb257a742e659acf"
+    },
+    {
+      "run": "simt_profile",
+      "path": "/content/lm_head_batch_screen_im47qzh4/lm_head_batch_screen_t4_simt.json",
+      "bytes": 92003,
+      "sha256": "912f403ef760475f9462ec2fe677d8c95adfdad95b4ee815f60476c1618ba4c8"
+    }
+  ],
+  "colab_trace_dir": "/content/lm_head_batch_screen_im47qzh4/trace",
+  "profiled_launcher_sha256": "f5e545837e7932b35dfa756a1cb35fce0df2ecc8e35d95cc3e9b537faf37e30d"
+}

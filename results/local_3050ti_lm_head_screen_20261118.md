@@ -158,3 +158,27 @@ A1 原始 trace 中，宽度为 1、2、4 的纯 Decode 步分别有 16、15、1
 python cloud/make_lm_head_graph_serving_colab.py --concurrency \
   --output dist/lm_head_graph_concurrency_colab.py
 ```
+
+### 多行 LM Head 共享权重扫描
+
+用同一份 Qwen 快照的 128 个真实 Decode hidden states，按步把不同提示词的激活组合成双行和四行输入。每个词表 tile 只加载一份 INT8 权重，逐行认证 token ID。只要有一行未通过认证，CUDA Graph IF 就重放整批原版 FP16 GEMM 和 argmax，保持原 GEMM 的批形状和数值路径。验证同时检查已认证 ID、条件分支是否实际执行，以及完整回放结果。全零并列、单行不确定、重复输入和回放顺序用例均通过。双行共有 59/64 批直接通过认证，四行共有 27/32 批。两种批形状均为 123/128 行通过认证。
+
+T4 上原型的 `tl.dot` 写法生成了 528 条 FP32 FMA 静态 PTX 指令，未生成 MMA 指令。64 行词表 tile 的编译结果为 255 个寄存器和 60 个 spill，GPU trace 中权重扫描就用了 7.081–7.235 ms。换成一次读权重、逐行乘加归约的 SIMT kernel，16 行词表 tile 下没有 spill，双行和四行的扫描中位降到 0.583 ms 和 1.072 ms。32 行 tile 又出现 94/138 个 spill，且对应扫描时间升到 1.781/3.998 ms。观察范围是这组 kernel 和 T4 的 Triton 3.8.0 编译结果。
+
+下表统计三轮 CUDA Event 计时的中位数。完整 GPU 路径包括上下界筛选、认证、条件判断和各样本实际触发的整批回退。尾延迟取每轮跨输入的 P95，单位 ms。
+
+| 实际批大小 | 筛选写法与词表 tile | FP16 P50 / P95 | 完整路径 P50 / P95 |
+|---:|---|---:|---:|
+| 2 | `tl.dot`，64 | 1.153 / 1.159 | 7.460 / 8.605 |
+| 2 | SIMT，16 | 1.147 / 1.155 | **0.886** / 2.011 |
+| 4 | `tl.dot`，64 | 1.175 / 1.187 | 7.763 / 9.040 |
+| 4 | SIMT，16 | 1.170 / 1.182 | 1.464 / 2.636 |
+
+双行 SIMT 的 P50 降低 22.7%，P95 上升 74.1%。每次回退先支付筛选时间，再支付完整 FP16 GEMM，双行实测整批回退率为 7.8%，已落进 P95。四行的常态成本已经超过原版 GEMM，整批回退率也升至 15.6%。本轮没有将多行原型接入 vLLM。双行可继续研究如何缩短未认证批的回退，四行仍需进一步降低扫描和精算成本才值得接入。 [逐轮实测、编译指标与原始归档](artifacts/lm_head_screen_20261118/batch_screen_t4_20261129.json)
+
+RTX 3050 Ti 的本机环境验证了 128 行真实激活上的认证结果。`tl.dot` 的 32 行 tile 在本机仅筛选 P50 为 0.981/1.197 ms，双行/四行 FP16 基线约为 1.496/1.504 ms。这个环境缺少 CUDA Graph IF，且 CUPTI 未初始化，因此本机数据只包含 CUDA Event 计时和已认证 token ID，对 T4 的生产路径及回退开销以 T4 实测为准。
+
+```bash
+python cloud/make_lm_head_screen_reduce_colab.py --batch-screen \
+  --output dist/lm_head_batch_profile_colab.py
+```

@@ -18,11 +18,16 @@ FILES = (
 )
 
 
-def build(graph_fallback=False):
-    experiment = 'graph_fallback' if graph_fallback else 'screen_reduce'
-    marker = 'LM_HEAD_GRAPH_FALLBACK' if graph_fallback else 'LM_HEAD_REDUCE'
+def build(graph_fallback=False, batch_screen=False):
+    experiment = 'batch_screen' if batch_screen else 'graph_fallback' if graph_fallback else 'screen_reduce'
+    marker = 'LM_HEAD_REDUCE' if experiment == 'screen_reduce' else f'LM_HEAD_{experiment.upper()}'
     entrypoint = f'benchmarks/bench_lm_head_{experiment}.py'
-    files = (*FILES, entrypoint) if graph_fallback else FILES
+    files = FILES
+    if batch_screen:
+        files = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_lm_head_screen.py',
+                 'benchmarks/bench_lm_head_triton.py', 'benchmarks/bench_lm_head_graph_fallback.py', entrypoint)
+    elif graph_fallback:
+        files += (entrypoint,)
     bundle = {}
     for name in files:
         data = (ROOT / name).read_bytes()
@@ -64,38 +69,56 @@ with (snapshot / 'model.safetensors').open('rb') as checkpoint:
     if hashlib.file_digest(checkpoint, 'sha256').hexdigest() != 'fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe':
         raise RuntimeError('Unexpected Qwen checkpoint hash')
 
-output = root / 'lm_head_{experiment}_t4.json'
-cmd = [str(python), '-u', str(root / '{entrypoint}'),
-       '--snapshot', str(snapshot), '--output', str(output)]
-print('{marker}_STARTED', output, flush=True)
-with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1) as run:
-    for line in run.stdout:
-        print(line, end='', flush=True)
-    if run.wait():
-        raise subprocess.CalledProcessError(run.returncode, cmd)
-report = json.loads(output.read_text())
-compact = dict(report)
-if {graph_fallback!r}:
-    compact['certified'] = sum(report['certified'])
-    compact['rounds'] = [{{k: r[k] for k in ('wall_summary_us', 'gpu_summary_us')}}
-                         for r in report['rounds']]
+if {batch_screen!r}:
+    runs = [('dot', ['--require-graph-if', '--score-mode', 'dot', '--vocab-tiles', '64',
+                     '--profile-dir', str(root / 'trace')]),
+            ('simt', ['--require-graph-if', '--score-mode', 'simt', '--vocab-tiles', '16', '32',
+                      '--profile-dir', str(root / 'trace')])]
 else:
-    compact['results'] = [dict(block_rows=row['block_rows'], certified=sum(row['certified']),
-                               gpu_medians_us=row['gpu_medians_us'], gpu_samples_us=row['gpu_samples_us'],
-                               rounds=[r['summary_us'] for r in row['rounds']])
-                          for row in report['results']]
-print('{marker}_EVIDENCE', json.dumps(compact), flush=True)
-data = output.read_bytes()
-print('{marker}_PATH', output, len(data), hashlib.sha256(data).hexdigest(), flush=True)
+    runs = [('', [])]
+for name, extra in runs:
+    suffix = '_' + name if name else ''
+    output = root / ('lm_head_{experiment}_t4' + suffix + '.json')
+    cmd = [str(python), '-u', str(root / '{entrypoint}'),
+           '--snapshot', str(snapshot), '--output', str(output), *extra]
+    print('{marker}_STARTED', output, flush=True)
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1) as run:
+        for line in run.stdout:
+            print(line, end='', flush=True)
+        if run.wait():
+            raise subprocess.CalledProcessError(run.returncode, cmd)
+    report = json.loads(output.read_text())
+    compact = dict(report)
+    if {batch_screen!r}:
+        compact['results'] = [dict(batch=r['batch'], vocab_tile=r['vocab_tile'],
+                                   batches=len(r['flags']), certified_batches=sum(map(all, r['flags'])),
+                                   certified_rows=sum(sum(f) for f in r['flags']),
+                                   compiled_score=r['compiled_score'], profile=r['profile'],
+                                   rounds=[t['stats_us'] for t in r['rounds']])
+                              for r in report['results']]
+    elif {graph_fallback!r}:
+        compact['certified'] = sum(report['certified'])
+        compact['rounds'] = [{{k: r[k] for k in ('wall_summary_us', 'gpu_summary_us')}}
+                             for r in report['rounds']]
+    else:
+        compact['results'] = [dict(block_rows=row['block_rows'], certified=sum(row['certified']),
+                                   gpu_medians_us=row['gpu_medians_us'], gpu_samples_us=row['gpu_samples_us'],
+                                   rounds=[r['summary_us'] for r in row['rounds']])
+                              for row in report['results']]
+    print('{marker}_EVIDENCE', json.dumps(compact), flush=True)
+    data = output.read_bytes()
+    print('{marker}_PATH', output, len(data), hashlib.sha256(data).hexdigest(), flush=True)
 """
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--graph-fallback', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--graph-fallback', action='store_true')
+    modes.add_argument('--batch-screen', action='store_true')
     args = parser.parse_args()
-    source = build(args.graph_fallback)
+    source = build(args.graph_fallback, args.batch_screen)
     compile(source, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(source.encode('utf-8'))
