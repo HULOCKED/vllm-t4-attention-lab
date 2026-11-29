@@ -150,6 +150,8 @@ python cloud/make_lm_head_graph_serving_colab.py \
 
 三臂有 71/72 组对应请求的完整 token 序列逐条一致。双路中一条请求的 A1 和 A2 已出现差异。对两次基线一致的 71 组请求，B 无新增差异。固定安装目录源码 SHA256 校验通过。
 
+A1 原始 trace 中，宽度为 1、2、4 的纯 Decode 步分别有 16、15、15 个样本，每步采样阶段均有一条匹配的输出投影 kernel。宽度为 1 时为 `gemvx`，中位 1.332 ms。宽度为 2、4 时切换到同一类 Turing WMMA GEMM，中位分别为 1.117 ms 和 1.132 ms。同一批样本的模型前向 GPU kernel 累计时间中位分别为 4.089、4.227、4.424 ms。这些是短 trace 的 kernel 时间，未包含 GPU 空隙和 CPU 开销。多行 INT8 原型需要与**实测的多行 GEMM** 对照，因为原版多行投影只发一个 kernel。
+
 首次解析把筛选 kernel 与 `execute_model` 的 GPU annotation 直接比较，遗漏了其后独立执行的 `sample_tokens`。复核通过 Kineto correlation ID 将 GPU 筛选 kernel 对齐到 CPU 端的 `cudaGraphLaunch`，再关联同一 worker 线程上一轮已结束的模型前向。九份原始 trace 全部复核，计时数据沿用原始记录。 [实测数据、归档路径及校验值](artifacts/lm_head_screen_20261118/graph_concurrency_t4_20261129.json)
 
 ```bash

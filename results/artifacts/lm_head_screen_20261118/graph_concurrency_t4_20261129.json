@@ -200,6 +200,47 @@
     },
     "all_scans_attributed_to_single_decode": true
   },
+  "baseline_a1_projection_trace": {
+    "scope": "Pure Decode steps with the intended batch width in one short A1 profiling wave per concurrency. CPU CUDA launch correlation identifies forward kernels and the single matching GEMM/GEMV kernel launched after each forward.",
+    "by_decode_batch_width": {
+      "1": {
+        "profiled_steps": 16,
+        "projection_kernel_count_each_step": 1,
+        "projection_kernel": "internal::gemvx",
+        "grid": [
+          9496,
+          1,
+          1
+        ],
+        "projection_median_us": 1332.095,
+        "forward_summed_kernel_median_us": 4088.654
+      },
+      "2": {
+        "profiled_steps": 15,
+        "projection_kernel_count_each_step": 1,
+        "projection_kernel": "cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn",
+        "grid": [
+          8,
+          1187,
+          1
+        ],
+        "projection_median_us": 1117.287,
+        "forward_summed_kernel_median_us": 4226.882
+      },
+      "4": {
+        "profiled_steps": 15,
+        "projection_kernel_count_each_step": 1,
+        "projection_kernel": "cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn",
+        "grid": [
+          8,
+          1187,
+          1
+        ],
+        "projection_median_us": 1132.232,
+        "forward_summed_kernel_median_us": 4423.716
+      }
+    }
+  },
   "token_comparison": {
     "1": {
       "identical": 24,
