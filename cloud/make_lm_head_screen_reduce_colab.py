@@ -18,8 +18,8 @@ FILES = (
 )
 
 
-def build(graph_fallback=False, batch_screen=False, batch_tail=False):
-    batch_experiment = batch_screen or batch_tail
+def build(graph_fallback=False, batch_screen=False, batch_tail=False, batch_packed=False):
+    batch_experiment = batch_screen or batch_tail or batch_packed
     experiment = 'batch_screen' if batch_experiment else 'graph_fallback' if graph_fallback else 'screen_reduce'
     marker = 'LM_HEAD_REDUCE' if experiment == 'screen_reduce' else f'LM_HEAD_{experiment.upper()}'
     entrypoint = f'benchmarks/bench_lm_head_{experiment}.py'
@@ -70,7 +70,14 @@ with (snapshot / 'model.safetensors').open('rb') as checkpoint:
     if hashlib.file_digest(checkpoint, 'sha256').hexdigest() != 'fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe':
         raise RuntimeError('Unexpected Qwen checkpoint hash')
 
-if {batch_tail!r}:
+if {batch_packed!r}:
+    args = ['--require-graph-if', '--score-mode', 'simt', '--vocab-tiles', '16',
+            '--steps', '32', '--certification', 'absolute']
+    runs = [('A1', [*args, '--profile-dir', str(root / 'trace_A1')]),
+            ('B', [*args, '--profile-dir', str(root / 'trace_B'), '--packed-order',
+                   '--audit-uncertified', '--probe-narrow']),
+            ('A2', [*args, '--profile-dir', str(root / 'trace_A2')])]
+elif {batch_tail!r}:
     args = ['--require-graph-if', '--score-mode', 'simt', '--vocab-tiles', '16',
             '--steps', '32', '--audit-uncertified']
     runs = [(name, [*args, '--certification', name]) for name in ('strict', 'tie', 'absolute')]
@@ -81,6 +88,7 @@ elif {batch_screen!r}:
                       '--profile-dir', str(root / 'trace')])]
 else:
     runs = [('', [])]
+reference_flags = None
 for name, extra in runs:
     suffix = '_' + name if name else ''
     output = root / ('lm_head_{experiment}_t4' + suffix + '.json')
@@ -93,6 +101,12 @@ for name, extra in runs:
         if run.wait():
             raise subprocess.CalledProcessError(run.returncode, cmd)
     report = json.loads(output.read_text())
+    if {batch_packed!r}:
+        flags = [r['flags'] for r in report['results']]
+        if reference_flags is None:
+            reference_flags = flags
+        elif flags != reference_flags:
+            raise RuntimeError('Packed rank changed the certification decisions')
     compact = dict(report)
     if {batch_experiment!r}:
         compact['results'] = [dict(batch=r['batch'], vocab_tile=r['vocab_tile'],
@@ -113,7 +127,7 @@ for name, extra in runs:
                                    gpu_medians_us=row['gpu_medians_us'], gpu_samples_us=row['gpu_samples_us'],
                                    rounds=[r['summary_us'] for r in row['rounds']])
                               for row in report['results']]
-    print('{marker}_EVIDENCE', json.dumps(compact), flush=True)
+    print('{marker}_EVIDENCE', json.dumps(dict(compact, arm=name) if {batch_packed!r} else compact), flush=True)
     data = output.read_bytes()
     print('{marker}_PATH', output, len(data), hashlib.sha256(data).hexdigest(), flush=True)
 """
@@ -126,8 +140,9 @@ if __name__ == '__main__':
     modes.add_argument('--graph-fallback', action='store_true')
     modes.add_argument('--batch-screen', action='store_true')
     modes.add_argument('--batch-tail', action='store_true')
+    modes.add_argument('--batch-packed', action='store_true')
     args = parser.parse_args()
-    source = build(args.graph_fallback, args.batch_screen, args.batch_tail)
+    source = build(args.graph_fallback, args.batch_screen, args.batch_tail, args.batch_packed)
     compile(source, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(source.encode('utf-8'))

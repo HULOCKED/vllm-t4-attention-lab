@@ -204,3 +204,27 @@ python cloud/make_lm_head_screen_reduce_colab.py --batch-screen \
 python cloud/make_lm_head_screen_reduce_colab.py --batch-tail \
   --output dist/lm_head_batch_tail_colab.py
 ```
+
+### 窄投影回退与打包归约对照
+
+上轮双行的 5 个剩余回退样本各有一个可能胜过原版赢家的对手。直接收集两列对应的 FP16 权重并执行小 GEMM，在 T4 上初步的 330 个近分差样本全部匹配。为了检验半精度舍入的边缘情况，固定原版双行批形状，用这 5 个真实激活各构造 512 个扰动。每次在 FP64 中把两列的分数约束到附近的 FP16 舍入中点，再把激活转回 FP16。2560 个样本的原版赢家都在两列内，其中 **13 个窄投影选错 token**。例如 token 576 和 5692 的原版 FP16 分数都是 19.015625，argmax 选 576。把词表宽度缩到 2 后，两列分数成为 19.015625 和 19.03125，argmax 改选 5692。RTX 3050 Ti 的初步近分差实验也找到一例同类结果。这是边界测试，差异比例不能外推为服务请求的错误率。
+
+另外把块内 FP16 上下界和反向局部 token ID 打包成整数，尝试用一次取最大值代替取最大分数再选择最小 ID。所有 65,536 种 FP16 编码通过本地 GPU 的排序及解码检查，覆盖正负零、无穷和 NaN。T4 的 A1 → B → A2 对 256 个真实激活给出相同的认证决策，并通过原版 token ID 对照。每臂三轮。下表取轮中位数，单位 ms。
+
+| 观测 | A1 分开归约 | B 打包归约 | A2 分开归约 |
+|---|---:|---:|---:|
+| 双行完整路径 P50 | 1.044 | 1.131 | 1.078 |
+| 双行完整路径 P95 | 1.081 | 1.171 | 1.119 |
+| 双行完整路径 P99 | 2.218 | 2.278 | 2.238 |
+| 双行精算 kernel 中位时间 | 0.375 | 0.413 | 0.390 |
+| 四行完整路径 P50 | 1.812 | 1.943 | 1.856 |
+
+增加分数编码并合并块内归约后，双行精算 kernel 耗时由 0.375/0.390 ms 升至 0.413 ms。打包在当前实现中没有带来性能收益。窄投影会改变原版贪心输出，无法作为这版方案的等价回退。保留分开归约和整批 FP16 回退为实验对照。 [A/B/A 数据和舍入反例](artifacts/lm_head_screen_20261118/batch_narrow_packed_t4_20261129.json)
+
+```bash
+python cloud/make_lm_head_screen_reduce_colab.py --batch-packed \
+  --output dist/lm_head_batch_packed_colab.py
+python benchmarks/probe_lm_head_narrow_boundary.py --snapshot dist/qwen05b_snapshot \
+  --batch-report /path/to/lm_head_batch_screen_t4_B.json \
+  --output dist/lm_head_narrow_boundary.json
+```

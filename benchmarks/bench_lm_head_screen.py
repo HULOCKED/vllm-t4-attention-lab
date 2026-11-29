@@ -49,10 +49,26 @@ def _score_bounds(X, Q, SCALE, RADIUS, X_NORM, LOW, HIGH, N: tl.constexpr,
 
 
 @triton.jit
+def _ordered_half(value):
+    bits = value.to(tl.float16).to(tl.uint16, bitcast=True).to(tl.int32)
+    # -0 and +0 compare equal. Give NaNs a sentinel that forces rejection.
+    bits = tl.where((bits & 0x7fff) == 0, 0, bits)
+    order = tl.where((bits & 0x8000) != 0, bits ^ 0xffff, bits ^ 0x8000)
+    return tl.where(value == value, order, 0xffff)
+
+
+@triton.jit
+def _from_ordered_half(order):
+    bits = tl.where((order & 0x8000) != 0, order ^ 0x8000, order ^ 0xffff)
+    return bits.to(tl.uint16).to(tl.float16, bitcast=True).to(tl.float32)
+
+
+@triton.jit
 def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
                    K: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr,
                    BLOCK_REDUCE: tl.constexpr = False, BLOCK_ID=None, BLOCK_UPPER=None, BLOCK_RIVAL=None,
-                   BLOCK_UPPER_ID=None, BLOCK_RIVAL_ID=None, ABSOLUTE_MARGIN: tl.constexpr = False):
+                   BLOCK_UPPER_ID=None, BLOCK_RIVAL_ID=None, ABSOLUTE_MARGIN: tl.constexpr = False,
+                   RANK_BITS: tl.constexpr = 0):
     block = tl.program_id(0)
     rows = block * BLOCK_R + tl.arange(0, BLOCK_R)
     upper = tl.load(HIGH + rows, rows < N, float('-inf')).to(tl.float32)
@@ -78,19 +94,32 @@ def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
         # Compare the same FP16 endpoints as the original full-vector path.
         lower = lower.to(tl.float16).to(tl.float32)
         upper = upper.to(tl.float16).to(tl.float32)
-        local_lower = tl.max(lower, 0)
-        local_id = tl.min(tl.where((rows < N) & (lower == local_lower), rows, N), 0)
-        tl.store(LOW + block, local_lower)
-        tl.store(BLOCK_ID + block, local_id)
-        local_upper = tl.max(upper, 0)
-        local_rival = tl.max(tl.where(rows != local_id, upper, float('-inf')), 0)
-        tl.store(BLOCK_UPPER + block, local_upper)
-        tl.store(BLOCK_RIVAL + block, local_rival)
-        if BLOCK_UPPER_ID is not None:
-            upper_id = tl.min(tl.where((rows < N) & (upper == local_upper), rows, N), 0)
-            rival_id = tl.min(tl.where((rows < N) & (rows != local_id) & (upper == local_rival), rows, N), 0)
-            tl.store(BLOCK_UPPER_ID + block, upper_id)
-            tl.store(BLOCK_RIVAL_ID + block, rival_id)
+        if RANK_BITS:
+            # The low bits reverse the local row ID, so one integer max
+            # selects the larger score and the smallest ID on ties.
+            rev = BLOCK_R - 1 - tl.arange(0, BLOCK_R)
+            lower_key = (_ordered_half(lower) << RANK_BITS) | rev
+            lower_key = tl.max(tl.where(rows < N, lower_key, 0), 0)
+            local_id = block * BLOCK_R + BLOCK_R - 1 - (lower_key & (BLOCK_R - 1))
+            upper_key = (_ordered_half(upper) << RANK_BITS) | rev
+            tl.store(LOW + block, _from_ordered_half(lower_key >> RANK_BITS))
+            tl.store(BLOCK_ID + block, local_id)
+            tl.store(BLOCK_UPPER + block, tl.max(tl.where(rows < N, upper_key, 0), 0))
+            tl.store(BLOCK_RIVAL + block, tl.max(tl.where((rows < N) & (rows != local_id), upper_key, 0), 0))
+        else:
+            local_lower = tl.max(lower, 0)
+            local_id = tl.min(tl.where((rows < N) & (lower == local_lower), rows, N), 0)
+            tl.store(LOW + block, local_lower)
+            tl.store(BLOCK_ID + block, local_id)
+            local_upper = tl.max(upper, 0)
+            local_rival = tl.max(tl.where(rows != local_id, upper, float('-inf')), 0)
+            tl.store(BLOCK_UPPER + block, local_upper)
+            tl.store(BLOCK_RIVAL + block, local_rival)
+            if BLOCK_UPPER_ID is not None:
+                upper_id = tl.min(tl.where((rows < N) & (upper == local_upper), rows, N), 0)
+                rival_id = tl.min(tl.where((rows < N) & (rows != local_id) & (upper == local_rival), rows, N), 0)
+                tl.store(BLOCK_UPPER_ID + block, upper_id)
+                tl.store(BLOCK_RIVAL_ID + block, rival_id)
     else:
         tl.store(LOW + rows, lower, rows < N)
         tl.store(HIGH + rows, upper, rows < N)
@@ -99,25 +128,36 @@ def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
 @triton.jit
 def _certify_blocks(NORM, LOW, IDS, UPPER, RIVAL, WINNER, CERTIFIED,
                     N: tl.constexpr, TILES: tl.constexpr, BLOCK: tl.constexpr,
-                    UPPER_ID=None, RIVAL_ID=None):
+                    UPPER_ID=None, RIVAL_ID=None, RANK_BITS: tl.constexpr = 0):
     offsets = tl.arange(0, BLOCK)
     valid = offsets < TILES
     low = tl.load(LOW + offsets, valid, float('-inf')).to(tl.float32)
     ids = tl.load(IDS + offsets, valid, N)
     best = tl.max(low, 0)
     winner = tl.min(tl.where(low == best, ids, N), 0)
-    upper = tl.load(UPPER + offsets, valid & (ids != winner), float('-inf')).to(tl.float32)
-    rival = tl.load(RIVAL + offsets, valid & (ids == winner), float('-inf')).to(tl.float32)
-    other = tl.maximum(tl.max(upper, 0), tl.max(rival, 0))
+    if RANK_BITS:
+        key = tl.where(ids == winner, tl.load(RIVAL + offsets, valid, 0),
+                       tl.load(UPPER + offsets, valid, 0))
+        orders = key >> RANK_BITS
+        other_order = tl.max(orders, 0)
+        other = _from_ordered_half(other_order)
+        tile: tl.constexpr = 1 << RANK_BITS
+        other_ids = offsets * tile + tile - 1 - (key & (tile - 1))
+        other_id = tl.min(tl.where(valid & (orders == other_order), other_ids, N), 0)
+        wins = (best > other) | ((best == other) & (winner < other_id))
+    else:
+        upper = tl.load(UPPER + offsets, valid & (ids != winner), float('-inf')).to(tl.float32)
+        rival = tl.load(RIVAL + offsets, valid & (ids == winner), float('-inf')).to(tl.float32)
+        other = tl.maximum(tl.max(upper, 0), tl.max(rival, 0))
+        wins = best > other
+        if UPPER_ID is not None:
+            upper_ids = tl.load(UPPER_ID + offsets, valid & (ids != winner) & (upper == other), N)
+            rival_ids = tl.load(RIVAL_ID + offsets, valid & (ids == winner) & (rival == other), N)
+            other_id = tl.min(tl.minimum(upper_ids, rival_ids), 0)
+            # Baseline argmax returns the lowest ID at equal rounded FP16 scores.
+            wins = wins | ((best == other) & (winner < other_id))
     norm = tl.load(NORM)
     finite = (tl.abs(norm) < float('inf')) & (tl.abs(best) < float('inf')) & (tl.abs(other) < float('inf'))
-    wins = best > other
-    if UPPER_ID is not None:
-        upper_ids = tl.load(UPPER_ID + offsets, valid & (ids != winner) & (upper == other), N)
-        rival_ids = tl.load(RIVAL_ID + offsets, valid & (ids == winner) & (rival == other), N)
-        other_id = tl.min(tl.minimum(upper_ids, rival_ids), 0)
-        # Baseline argmax returns the lowest ID at equal rounded FP16 scores.
-        wins = wins | ((best == other) & (winner < other_id))
     tl.store(WINNER, winner)
     tl.store(CERTIFIED, finite & wins)
 
