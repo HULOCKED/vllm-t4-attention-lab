@@ -73,23 +73,29 @@ def _batch_score_simt(X, Q, SCALE, RADIUS, NORM, LOW, HIGH, B: tl.constexpr,
 @triton.jit
 def _batch_refine(X, W, NORM, RADIUS, THRESHOLD, LOW, HIGH, IDS, UPPER, RIVAL,
                   N: tl.constexpr, K: tl.constexpr, TILES: tl.constexpr,
-                  BN: tl.constexpr, REFINE_K: tl.constexpr):
+                  BN: tl.constexpr, REFINE_K: tl.constexpr, UPPER_ID=None, RIVAL_ID=None,
+                  ABSOLUTE_MARGIN: tl.constexpr = False):
     row = tl.program_id(1)
     _refine_bounds(X + row * K, W, NORM + row, RADIUS, THRESHOLD + row,
                    LOW + row * TILES, HIGH + row * N, N, K, BN, REFINE_K, True,
-                   IDS + row * TILES, UPPER + row * TILES, RIVAL + row * TILES)
+                   IDS + row * TILES, UPPER + row * TILES, RIVAL + row * TILES,
+                   None if UPPER_ID is None else UPPER_ID + row * TILES,
+                   None if RIVAL_ID is None else RIVAL_ID + row * TILES, ABSOLUTE_MARGIN)
 
 
 @triton.jit
 def _batch_certify(NORM, LOW, IDS, UPPER, RIVAL, WINNER, CERTIFIED,
-                   N: tl.constexpr, TILES: tl.constexpr, BLOCK: tl.constexpr):
+                   N: tl.constexpr, TILES: tl.constexpr, BLOCK: tl.constexpr,
+                   UPPER_ID=None, RIVAL_ID=None):
     row = tl.program_id(0)
     offset = row * TILES
     _certify_blocks(NORM + row, LOW + offset, IDS + offset, UPPER + offset,
-                    RIVAL + offset, WINNER + row, CERTIFIED + row, N, TILES, BLOCK)
+                    RIVAL + offset, WINNER + row, CERTIFIED + row, N, TILES, BLOCK,
+                    None if UPPER_ID is None else UPPER_ID + offset,
+                    None if RIVAL_ID is None else RIVAL_ID + offset)
 
 
-def batch_screen(x, weight, prepared, vocab_tile, score_mode, compilation=None):
+def batch_screen(x, weight, prepared, vocab_tile, score_mode, compilation=None, *, certification='strict'):
     q, scale, radius, exact_radius = prepared
     n, k = q.shape
     batch = x.size(0)
@@ -97,6 +103,8 @@ def batch_screen(x, weight, prepared, vocab_tile, score_mode, compilation=None):
     high = x.new_empty((batch, n))
     low, upper, rival = x.new_empty((3, batch, tiles)).unbind()
     ids = x.new_empty((batch, tiles), dtype=torch.int32)
+    upper_ids, rival_ids = (x.new_empty((2, batch, tiles), dtype=torch.int32).unbind()
+                             if certification != 'strict' else (None, None))
     winner = x.new_empty(batch, dtype=torch.int64)
     certified = x.new_empty(batch, dtype=torch.bool)
     norm = (1.0001 * x.double().norm(dim=1)).float()
@@ -112,9 +120,10 @@ def batch_screen(x, weight, prepared, vocab_tile, score_mode, compilation=None):
     threshold = low.amax(dim=1)
     _batch_refine[(tiles, batch)](x, weight, norm, exact_radius, threshold, low, high,
                                   ids, upper, rival, n, k, tiles, vocab_tile,
-                                  triton.next_power_of_2(k), num_warps=4)
+                                  triton.next_power_of_2(k), upper_ids, rival_ids, certification == 'absolute',
+                                  num_warps=4)
     _batch_certify[(batch,)](norm, low, ids, upper, rival, winner, certified, n, tiles,
-                              triton.next_power_of_2(tiles), num_warps=8)
+                              triton.next_power_of_2(tiles), upper_ids, rival_ids, num_warps=8)
     return winner, certified
 
 
@@ -136,7 +145,48 @@ def profile_screen(graph, path):
     return {name: dict(count=len(times), median_us=median(times)) for name, times in grouped.items()}
 
 
-def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, score_mode, profile_dir):
+def audit_uncertified(rows, weight, exact_radii, flags, certification):
+    findings = []
+    for batch_idx, (row, certified) in enumerate(zip(rows, flags, strict=True)):
+        if all(certified):
+            continue
+        logits = torch.nn.functional.linear(row, weight)
+        for row_idx, ok in enumerate(certified):
+            if ok:
+                continue
+            hidden = row[row_idx].double()
+            exact_chunks, absolute_chunks = [], []
+            for block in weight.split(4096):
+                block_fp64 = block.double()
+                exact_chunks.append(block_fp64 @ hidden)
+                if certification == 'absolute':
+                    absolute_chunks.append(block_fp64.abs() @ hidden.abs())
+            exact = torch.cat(exact_chunks)
+            norm = 1.0001 * hidden.norm()
+            margin = (0.0002001 * torch.cat(absolute_chunks) + 1e-12 * norm
+                      if certification == 'absolute' else exact_radii.double() * norm)
+            lower, upper = (exact - margin).half(), (exact + margin).half()
+            winner = int(logits[row_idx].argmax())
+            indices = torch.arange(logits.size(1), device=weight.device)
+            earlier = (upper >= lower[winner]) & (indices < winner)
+            later = (upper > lower[winner]) & (indices > winner)
+            competitor_ids = (earlier | later).nonzero()[:, 0]
+            order = upper[competitor_ids].argsort(descending=True, stable=True)
+            rivals = competitor_ids[order[:4]].tolist()
+            scores = logits[row_idx].topk(2).values.tolist()
+            findings.append(dict(batch_index=batch_idx, row=row_idx, native_winner=winner,
+                                 native_top_two=scores, native_tie=scores[0] == scores[1],
+                                 native_outside_rounded_bounds=int(((logits[row_idx] < lower)
+                                                                     | (logits[row_idx] > upper)).sum()),
+                                 winner_bounds=[float(lower[winner]), float(upper[winner])],
+                                 possible_competitors=len(competitor_ids),
+                                 competitors=[dict(id=i, native_logit=float(logits[row_idx, i]),
+                                                   bounds=[float(lower[i]), float(upper[i])]) for i in rivals]))
+    return findings
+
+
+def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, score_mode, profile_dir,
+            certification='strict', audit=False):
     rows = rows.reshape(-1, batch, rows.size(-1))
     x = rows[0].clone()
     branch_ran = x.new_empty((), dtype=torch.bool)
@@ -145,7 +195,7 @@ def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, sco
         return torch.nn.functional.linear(x, weight).argmax(dim=1)
 
     def screen():
-        return batch_screen(x, weight, prepared, vocab_tile, score_mode)
+        return batch_screen(x, weight, prepared, vocab_tile, score_mode, certification=certification)
 
     def guarded(marker=None):
         winner, certified = screen()
@@ -167,7 +217,7 @@ def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, sco
 
     reference()
     compilation = {}
-    batch_screen(x, weight, prepared, vocab_tile, score_mode, compilation)
+    batch_screen(x, weight, prepared, vocab_tile, score_mode, compilation, certification=certification)
     torch.cuda.synchronize()
     paths = {'fp16_gemm': capture(reference), 'shared_screen': capture(screen)}
     if use_graph_if:
@@ -178,6 +228,7 @@ def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, sco
     mixed = rows[0].clone()
     mixed[-1].zero_()
     repeated = rows[-1, :1].expand_as(x)
+    tie_aware = certification != 'strict'
     expected_ids, flags = [], []
     for index, row in enumerate([*rows, zero, mixed, repeated, rows[0]]):
         x.copy_(row)
@@ -193,10 +244,10 @@ def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, sco
             witness_graph.replay()
             if witness_ids.tolist() != expected or bool(branch_ran) != (not all(flag)):
                 raise RuntimeError(f'Incorrect conditional replay at batch {batch}, sample {index}')
-        if index == len(rows) and (any(flag) or expected != [0] * batch):
-            raise RuntimeError('All-zero batch must exercise the first-index tie fallback')
-        if index == len(rows) + 1 and (flag[-1] or expected[-1] != 0):
-            raise RuntimeError('A single uncertain row must require full batch fallback')
+        if index == len(rows) and (flag != [tie_aware] * batch or expected != [0] * batch):
+            raise RuntimeError('All-zero batch must preserve first-index tie behavior')
+        if index == len(rows) + 1 and (flag[-1] != tie_aware or expected[-1] != 0):
+            raise RuntimeError('Mixed batch must preserve its zero-row tie behavior')
         if index < len(rows):
             expected_ids.append(expected)
             flags.append(flag)
@@ -224,6 +275,9 @@ def compare(rows, weight, prepared, batch, vocab_tile, rounds, use_graph_if, sco
         results.append(dict(samples_us=times, stats_us=stats))
         print('LM_HEAD_BATCH_ROUND', batch, vocab_tile, trial, json.dumps(stats), flush=True)
     output = dict(batch=batch, vocab_tile=vocab_tile, flags=flags, rounds=results, compiled_score=compilation)
+    if audit:
+        output['uncertified'] = audit_uncertified(rows, weight, prepared[-1], flags, certification)
+        print('LM_HEAD_BATCH_UNCERTIFIED', batch, json.dumps(output['uncertified']), flush=True)
     if profile_dir is not None:
         x.copy_(rows[0])
         trace = profile_dir / f'{score_mode}_b{batch}_tile{vocab_tile}.json'
@@ -244,6 +298,8 @@ def main():
     parser.add_argument('--score-mode', choices=('dot', 'simt'), default='dot')
     parser.add_argument('--profile-dir', type=Path)
     parser.add_argument('--require-graph-if', action='store_true')
+    parser.add_argument('--certification', choices=('strict', 'tie', 'absolute'), default='strict')
+    parser.add_argument('--audit-uncertified', action='store_true')
     args = parser.parse_args()
     if args.steps < 1 or args.rounds < 1:
         parser.error('steps and rounds must be positive')
@@ -263,11 +319,12 @@ def main():
         args.profile_dir.mkdir(parents=True, exist_ok=True)
     started = perf_counter()
     results = [compare(rows, weight, prepared, batch, tile, args.rounds, have_graph_if,
-                       args.score_mode, args.profile_dir)
+                       args.score_mode, args.profile_dir, certification=args.certification,
+                       audit=args.audit_uncertified)
                for batch in (2, 4) for tile in args.vocab_tiles]
     report = dict(status='PASS', gpu=torch.cuda.get_device_name(), torch=torch.__version__,
                   triton=triton.__version__, transformers=transformers, graph_if=have_graph_if,
-                  real_rows=len(rows), score_mode=args.score_mode,
+                  real_rows=len(rows), score_mode=args.score_mode, certification=args.certification,
                   elapsed_s=perf_counter() - started, results=results)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x', encoding='utf-8') as stream:

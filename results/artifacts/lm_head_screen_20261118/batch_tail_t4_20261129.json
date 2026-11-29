@@ -1,0 +1,296 @@
+{
+  "status": "PASS",
+  "gpu": "Tesla T4",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "transformers": "5.22.2",
+  "graph_if": true,
+  "checkpoint_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "sample": {
+    "decode_rows": 256,
+    "prompts": 8,
+    "decode_steps_per_prompt": 32,
+    "halves": "Decode ordinals 1–16 and 17–32 for the same prompts",
+    "rounds": 3,
+    "vocab_tile": 16,
+    "score_mode": "simt"
+  },
+  "timing_order": [
+    "fp16_gemm",
+    "screen_only",
+    "guarded"
+  ],
+  "case_timing_metrics": [
+    "p50_us",
+    "p95_us"
+  ],
+  "cases": [
+    {
+      "certification": "strict",
+      "batch": 2,
+      "batches": 128,
+      "certified_rows": 244,
+      "certified_batches_by_half": [59, 57],
+      "rounds_us": [
+        [
+          [1145.984, 1154.4],
+          [848.272, 872.512],
+          [865.968, 1985.76]
+        ],
+        [
+          [1146.064, 1154.816],
+          [851.92, 880.64],
+          [868.672, 2015.456]
+        ],
+        [
+          [1145.664, 1156.352],
+          [846.576, 854.24],
+          [863.6, 2013.216]
+        ]
+      ]
+    },
+    {
+      "certification": "strict",
+      "batch": 4,
+      "batches": 64,
+      "certified_rows": 244,
+      "certified_batches_by_half": [27, 26],
+      "rounds_us": [
+        [
+          [1162.944, 1169.472],
+          [1439.584, 1474.112],
+          [1457.216, 2623.072]
+        ],
+        [
+          [1163.152, 1169.312],
+          [1439.984, 1468.352],
+          [1458.176, 2644.608]
+        ],
+        [
+          [1162.896, 1170.048],
+          [1439.68, 1466.624],
+          [1457.12, 2621.984]
+        ]
+      ]
+    },
+    {
+      "certification": "tie",
+      "batch": 2,
+      "batches": 128,
+      "certified_rows": 246,
+      "certified_batches_by_half": [60, 58],
+      "rounds_us": [
+        [
+          [1146.512, 1152.864],
+          [991.312, 1014.656],
+          [1008.288, 2154.688]
+        ],
+        [
+          [1146.752, 1154.624],
+          [993.904, 1019.296],
+          [1011.216, 2158.368]
+        ],
+        [
+          [1146.912, 1156.32],
+          [992.96, 1040.96],
+          [1011.552, 2159.52]
+        ]
+      ]
+    },
+    {
+      "certification": "tie",
+      "batch": 4,
+      "batches": 64,
+      "certified_rows": 246,
+      "certified_batches_by_half": [28, 27],
+      "rounds_us": [
+        [
+          [1165.312, 1171.072],
+          [1699.552, 1754.144],
+          [1730.752, 2885.056]
+        ],
+        [
+          [1165.408, 1183.264],
+          [1698.048, 1724.416],
+          [1719.616, 2907.456]
+        ],
+        [
+          [1164.816, 1170.496],
+          [1701.088, 1727.488],
+          [1725.6, 2887.68]
+        ]
+      ]
+    },
+    {
+      "certification": "absolute",
+      "batch": 2,
+      "batches": 128,
+      "certified_rows": 251,
+      "certified_batches_by_half": [62, 61],
+      "rounds_us": [
+        [
+          [1146.592, 1156.32],
+          [1081.184, 1112.544],
+          [1097.76, 1136.64]
+        ],
+        [
+          [1146.672, 1159.52],
+          [1061.072, 1099.104],
+          [1077.232, 1116.192]
+        ],
+        [
+          [1146.912, 1156.032],
+          [1086.832, 1132.992],
+          [1105.76, 1162.336]
+        ]
+      ]
+    },
+    {
+      "certification": "absolute",
+      "batch": 4,
+      "batches": 64,
+      "certified_rows": 251,
+      "certified_batches_by_half": [30, 29],
+      "rounds_us": [
+        [
+          [1164.944, 1174.24],
+          [1850.928, 1938.208],
+          [1869.392, 3022.368]
+        ],
+        [
+          [1164.832, 1174.048],
+          [1850.512, 1871.584],
+          [1866.112, 3024.32]
+        ],
+        [
+          [1164.784, 1172.416],
+          [1855.504, 1891.104],
+          [1871.952, 3026.464]
+        ]
+      ]
+    }
+  ],
+  "dual_row_tail_order": [
+    "p99_baseline_us",
+    "p99_guarded_us",
+    "mean_baseline_us",
+    "mean_guarded_us",
+    "fallback_median_us"
+  ],
+  "dual_row_tail_by_round": [
+    {
+      "certification": "strict",
+      "fallback_batch_indices": [47, 52, 55, 57, 60, 70, 90, 94, 109, 122, 123, 124],
+      "rounds_us": [
+        [1166.816, 2033.696, 1147.288, 968.711, 1991.648],
+        [1156.416, 2043.904, 1147.042, 979.43, 2016.288],
+        [1159.008, 2033.664, 1147.222, 965.584, 2013.28]
+      ]
+    },
+    {
+      "certification": "tie",
+      "fallback_batch_indices": [47, 52, 57, 60, 70, 90, 109, 122, 123, 124],
+      "rounds_us": [
+        [1154.496, 2159.072, 1147.043, 1099.727, 2155.456],
+        [1156.32, 2185.792, 1147.651, 1096.625, 2160.032],
+        [1164.16, 2213.376, 1147.883, 1105.747, 2162.768]
+      ]
+    },
+    {
+      "certification": "absolute",
+      "fallback_batch_indices": [52, 60, 90, 109, 124],
+      "rounds_us": [
+        [1163.712, 2247.872, 1147.869, 1138.753, 2224.576],
+        [1166.24, 2257.92, 1148.162, 1127.111, 2226.176],
+        [1174.432, 2273.28, 1148.441, 1152.722, 2250.752]
+      ]
+    }
+  ],
+  "dual_row_absolute_p95_by_half_rounds_us": [
+    {
+      "baseline": [1157.12, 1150.656],
+      "guarded": [1136.64, 1110.112]
+    },
+    {
+      "baseline": [1159.52, 1155.392],
+      "guarded": [1116.192, 1114.816]
+    },
+    {
+      "baseline": [1157.568, 1153.12],
+      "guarded": [1162.336, 1121.92]
+    }
+  ],
+  "dual_row_uncertified_audit": {
+    "strict_actual_fp16_ties": 0,
+    "strict_bound_contact_safe_by_id": [55, 94],
+    "observed_fp16_scores_outside_audited_rounded_bounds": 0,
+    "remaining_after_absolute": [
+      {
+        "batch": 52,
+        "row": 0,
+        "native_winner": 23783,
+        "native_scores": [19.65625, 19.640625],
+        "winner_bounds": [19.640625, 19.65625],
+        "rival": 1849,
+        "rival_bounds": [19.640625, 19.65625]
+      },
+      {
+        "batch": 60,
+        "row": 0,
+        "native_winner": 5692,
+        "native_scores": [19.03125, 19],
+        "winner_bounds": [19.015625, 19.03125],
+        "rival": 576,
+        "rival_bounds": [19, 19.015625]
+      },
+      {
+        "batch": 90,
+        "row": 1,
+        "native_winner": 5537,
+        "native_scores": [14.90625, 14.890625],
+        "winner_bounds": [14.8984375, 14.921875],
+        "rival": 2217,
+        "rival_bounds": [14.8828125, 14.90625]
+      },
+      {
+        "batch": 109,
+        "row": 1,
+        "native_winner": 25374,
+        "native_scores": [15.9296875, 15.9140625],
+        "winner_bounds": [15.921875, 15.9453125],
+        "rival": 11051,
+        "rival_bounds": [15.8984375, 15.921875]
+      },
+      {
+        "batch": 124,
+        "row": 1,
+        "native_winner": 104243,
+        "native_scores": [20.8125, 20.78125],
+        "winner_bounds": [20.796875, 20.828125],
+        "rival": 101929,
+        "rival_bounds": [20.765625, 20.796875]
+      }
+    ]
+  },
+  "colab_raw_reports": [
+    {
+      "certification": "strict",
+      "path": "/content/lm_head_batch_screen_no8pdqh2/lm_head_batch_screen_t4_strict.json",
+      "bytes": 88988,
+      "sha256": "71a404c8748287579b4d7552a8b14c7939822cd5c65cfaf13a9bfdd486431aef"
+    },
+    {
+      "certification": "tie",
+      "path": "/content/lm_head_batch_screen_no8pdqh2/lm_head_batch_screen_t4_tie.json",
+      "bytes": 87713,
+      "sha256": "df173c3178f0da49b987df2b3f78f6616e9802683650f2e5376f5c9f2ee7da91"
+    },
+    {
+      "certification": "absolute",
+      "path": "/content/lm_head_batch_screen_no8pdqh2/lm_head_batch_screen_t4_absolute.json",
+      "bytes": 81830,
+      "sha256": "227c4cd41d83a12984be3643497892ec9a0c2580e61a9a130abae6f38ba2d087"
+    }
+  ],
+  "launcher_sha256": "7a76b4928464eaf63ac75e151f882baf99ffed234b98a1e604c7970b37de6ffb"
+}

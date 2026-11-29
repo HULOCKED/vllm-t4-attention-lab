@@ -51,7 +51,8 @@ def _score_bounds(X, Q, SCALE, RADIUS, X_NORM, LOW, HIGH, N: tl.constexpr,
 @triton.jit
 def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
                    K: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr,
-                   BLOCK_REDUCE: tl.constexpr = False, BLOCK_ID=None, BLOCK_UPPER=None, BLOCK_RIVAL=None):
+                   BLOCK_REDUCE: tl.constexpr = False, BLOCK_ID=None, BLOCK_UPPER=None, BLOCK_RIVAL=None,
+                   BLOCK_UPPER_ID=None, BLOCK_RIVAL_ID=None, ABSOLUTE_MARGIN: tl.constexpr = False):
     block = tl.program_id(0)
     rows = block * BLOCK_R + tl.arange(0, BLOCK_R)
     upper = tl.load(HIGH + rows, rows < N, float('-inf')).to(tl.float32)
@@ -62,8 +63,15 @@ def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
         x = tl.load(X + cols, cols < K, 0).to(tl.float32)
         w = tl.load(W + rows[:, None] * K + cols[None, :],
                     eligible[:, None] & (cols[None, :] < K), 0).to(tl.float32)
-        score = tl.sum(w * x[None, :], 1)
-        margin = tl.load(X_NORM) * tl.load(RADIUS + rows, eligible, 0)
+        products = w * x[None, :]
+        score = tl.sum(products, 1)
+        if ABSOLUTE_MARGIN:
+            # FP16 products are exactly representable in FP32. Preserve the
+            # original accumulation allowance against the tighter absolute
+            # product sum, with slack for rounding the bound itself.
+            margin = 0.0002001 * tl.sum(tl.abs(products), 1) + 1e-12 * tl.load(X_NORM)
+        else:
+            margin = tl.load(X_NORM) * tl.load(RADIUS + rows, eligible, 0)
         lower = tl.where(eligible, score - margin, lower)
         upper = tl.where(eligible, score + margin, upper)
     if BLOCK_REDUCE:
@@ -74,8 +82,15 @@ def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
         local_id = tl.min(tl.where((rows < N) & (lower == local_lower), rows, N), 0)
         tl.store(LOW + block, local_lower)
         tl.store(BLOCK_ID + block, local_id)
-        tl.store(BLOCK_UPPER + block, tl.max(upper, 0))
-        tl.store(BLOCK_RIVAL + block, tl.max(tl.where(rows != local_id, upper, float('-inf')), 0))
+        local_upper = tl.max(upper, 0)
+        local_rival = tl.max(tl.where(rows != local_id, upper, float('-inf')), 0)
+        tl.store(BLOCK_UPPER + block, local_upper)
+        tl.store(BLOCK_RIVAL + block, local_rival)
+        if BLOCK_UPPER_ID is not None:
+            upper_id = tl.min(tl.where((rows < N) & (upper == local_upper), rows, N), 0)
+            rival_id = tl.min(tl.where((rows < N) & (rows != local_id) & (upper == local_rival), rows, N), 0)
+            tl.store(BLOCK_UPPER_ID + block, upper_id)
+            tl.store(BLOCK_RIVAL_ID + block, rival_id)
     else:
         tl.store(LOW + rows, lower, rows < N)
         tl.store(HIGH + rows, upper, rows < N)
@@ -83,7 +98,8 @@ def _refine_bounds(X, W, X_NORM, RADIUS, THRESHOLD, LOW, HIGH, N: tl.constexpr,
 
 @triton.jit
 def _certify_blocks(NORM, LOW, IDS, UPPER, RIVAL, WINNER, CERTIFIED,
-                    N: tl.constexpr, TILES: tl.constexpr, BLOCK: tl.constexpr):
+                    N: tl.constexpr, TILES: tl.constexpr, BLOCK: tl.constexpr,
+                    UPPER_ID=None, RIVAL_ID=None):
     offsets = tl.arange(0, BLOCK)
     valid = offsets < TILES
     low = tl.load(LOW + offsets, valid, float('-inf')).to(tl.float32)
@@ -95,8 +111,15 @@ def _certify_blocks(NORM, LOW, IDS, UPPER, RIVAL, WINNER, CERTIFIED,
     other = tl.maximum(tl.max(upper, 0), tl.max(rival, 0))
     norm = tl.load(NORM)
     finite = (tl.abs(norm) < float('inf')) & (tl.abs(best) < float('inf')) & (tl.abs(other) < float('inf'))
+    wins = best > other
+    if UPPER_ID is not None:
+        upper_ids = tl.load(UPPER_ID + offsets, valid & (ids != winner) & (upper == other), N)
+        rival_ids = tl.load(RIVAL_ID + offsets, valid & (ids == winner) & (rival == other), N)
+        other_id = tl.min(tl.minimum(upper_ids, rival_ids), 0)
+        # Baseline argmax returns the lowest ID at equal rounded FP16 scores.
+        wins = wins | ((best == other) & (winner < other_id))
     tl.store(WINNER, winner)
-    tl.store(CERTIFIED, finite & (best > other))
+    tl.store(CERTIFIED, finite & wins)
 
 
 def prepare_weights(weight):

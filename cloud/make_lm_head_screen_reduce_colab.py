@@ -18,12 +18,13 @@ FILES = (
 )
 
 
-def build(graph_fallback=False, batch_screen=False):
-    experiment = 'batch_screen' if batch_screen else 'graph_fallback' if graph_fallback else 'screen_reduce'
+def build(graph_fallback=False, batch_screen=False, batch_tail=False):
+    batch_experiment = batch_screen or batch_tail
+    experiment = 'batch_screen' if batch_experiment else 'graph_fallback' if graph_fallback else 'screen_reduce'
     marker = 'LM_HEAD_REDUCE' if experiment == 'screen_reduce' else f'LM_HEAD_{experiment.upper()}'
     entrypoint = f'benchmarks/bench_lm_head_{experiment}.py'
     files = FILES
-    if batch_screen:
+    if batch_experiment:
         files = ('cloud/install_upstream_wheel_colab.py', 'benchmarks/bench_lm_head_screen.py',
                  'benchmarks/bench_lm_head_triton.py', 'benchmarks/bench_lm_head_graph_fallback.py', entrypoint)
     elif graph_fallback:
@@ -69,7 +70,11 @@ with (snapshot / 'model.safetensors').open('rb') as checkpoint:
     if hashlib.file_digest(checkpoint, 'sha256').hexdigest() != 'fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe':
         raise RuntimeError('Unexpected Qwen checkpoint hash')
 
-if {batch_screen!r}:
+if {batch_tail!r}:
+    args = ['--require-graph-if', '--score-mode', 'simt', '--vocab-tiles', '16',
+            '--steps', '32', '--audit-uncertified']
+    runs = [(name, [*args, '--certification', name]) for name in ('strict', 'tie', 'absolute')]
+elif {batch_screen!r}:
     runs = [('dot', ['--require-graph-if', '--score-mode', 'dot', '--vocab-tiles', '64',
                      '--profile-dir', str(root / 'trace')]),
             ('simt', ['--require-graph-if', '--score-mode', 'simt', '--vocab-tiles', '16', '32',
@@ -89,11 +94,14 @@ for name, extra in runs:
             raise subprocess.CalledProcessError(run.returncode, cmd)
     report = json.loads(output.read_text())
     compact = dict(report)
-    if {batch_screen!r}:
+    if {batch_experiment!r}:
         compact['results'] = [dict(batch=r['batch'], vocab_tile=r['vocab_tile'],
                                    batches=len(r['flags']), certified_batches=sum(map(all, r['flags'])),
                                    certified_rows=sum(sum(f) for f in r['flags']),
-                                   compiled_score=r['compiled_score'], profile=r['profile'],
+                                   certified_by_half=[sum(map(all, rows)) for rows in
+                                       (r['flags'][:len(r['flags'])//2], r['flags'][len(r['flags'])//2:])],
+                                   compiled_score=r['compiled_score'], profile=r.get('profile'),
+                                   uncertified=r.get('uncertified'),
                                    rounds=[t['stats_us'] for t in r['rounds']])
                               for r in report['results']]
     elif {graph_fallback!r}:
@@ -117,8 +125,9 @@ if __name__ == '__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--graph-fallback', action='store_true')
     modes.add_argument('--batch-screen', action='store_true')
+    modes.add_argument('--batch-tail', action='store_true')
     args = parser.parse_args()
-    source = build(args.graph_fallback, args.batch_screen)
+    source = build(args.graph_fallback, args.batch_screen, args.batch_tail)
     compile(source, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(source.encode('utf-8'))
