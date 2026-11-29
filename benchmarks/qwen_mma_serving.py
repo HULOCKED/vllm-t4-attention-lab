@@ -199,11 +199,12 @@ def compare_timings(arms):
     return comparisons
 
 
-def serving_args(target, port):
+def serving_args(target, port, *, capture_sizes=None):
     from run_serving_stage1 import serving_command
 
     command = serving_command(target, port)
-    command.extend(['--compilation-config', json.dumps(FULL_DECODE),
+    config = FULL_DECODE if capture_sizes is None else dict(FULL_DECODE, cudagraph_capture_sizes=capture_sizes)
+    command.extend(['--compilation-config', json.dumps(config),
                     '--kv-cache-memory-bytes', str(512 * 1024**2)])
     return command
 

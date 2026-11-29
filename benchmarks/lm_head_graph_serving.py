@@ -203,10 +203,26 @@ def make_overlay(source, directory, enabled):
     return overlay, ''.join(patch)
 
 
+def checked_installation():
+    import torch
+    from run_serving_stage1 import COMMIT, digest
+
+    installed = distribution('vllm')
+    provenance = json.loads(installed.read_text('direct_url.json') or '{}')
+    if (torch.cuda.get_device_capability() != (7, 5) or version('torch') != '2.14.0+cu130'
+            or f'https://wheels.vllm.ai/{COMMIT}/' not in provenance.get('url', '')):
+        raise RuntimeError('Expected official pinned vLLM wheel, PyTorch cu130, and SM75')
+    source = installed.locate_file('vllm/' + RUNNER.as_posix())
+    paths = {source: RUNNER_SHA256, installed.locate_file('vllm/' + SOURCE.as_posix()): SOURCE_SHA256}
+    if any(digest(p.read_bytes()) != expected for p, expected in paths.items()):
+        raise RuntimeError('Installed runner or model differs from pinned input')
+    return source, paths
+
+
 def main():
     import os
     import torch
-    from run_serving_stage1 import COMMIT, archive_run, digest, save_json
+    from run_serving_stage1 import archive_run, digest, save_json
 
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output', required=True, type=Path)
@@ -219,15 +235,7 @@ def main():
     report = dict(status='FAIL', smoke=args.smoke, gpu=torch.cuda.get_device_name(),
                   packages={name: version(name) for name in ('vllm', 'torch', 'triton')})
     try:
-        installed = distribution('vllm')
-        provenance = json.loads(installed.read_text('direct_url.json') or '{}')
-        if (torch.cuda.get_device_capability() != (7, 5) or version('torch') != '2.14.0+cu130'
-                or f'https://wheels.vllm.ai/{COMMIT}/' not in provenance.get('url', '')):
-            raise RuntimeError('Expected official pinned vLLM wheel, PyTorch cu130, and SM75')
-        source = installed.locate_file('vllm/' + RUNNER.as_posix())
-        paths = {source: RUNNER_SHA256, installed.locate_file('vllm/' + SOURCE.as_posix()): SOURCE_SHA256}
-        if any(digest(p.read_bytes()) != expected for p, expected in paths.items()):
-            raise RuntimeError('Installed runner or model differs from pinned input')
+        source, paths = checked_installation()
         groups = decode_workload(args.workload, args.smoke)
         save_json(args.output / 'workload.json', groups)
         with TemporaryDirectory(prefix='lm_head_graph_overlay_') as tmp:

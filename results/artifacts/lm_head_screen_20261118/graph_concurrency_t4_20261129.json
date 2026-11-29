@@ -1,0 +1,222 @@
+{
+  "status": "PASS",
+  "gpu": "Tesla T4",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "packages": {
+    "vllm": "0.33.0rc1.dev477+gbe09292f0",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0"
+  },
+  "workload": {
+    "requests_per_measurement": 24,
+    "prompt_tokens": 128,
+    "output_tokens": 64,
+    "capture_sizes": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "profile_requests_per_arm_at_each_concurrency": "one wave, 17 output tokens per stream"
+  },
+  "source_unchanged": true,
+  "scope_verified": true,
+  "raw_colab_archive": {
+    "path": "/content/lm_head_graph_serving_yrupqlvz/serving.zip",
+    "bytes": 2755097,
+    "sha256": "c5b1d3fe9bb4e305e032955441da3d80ca81f34d2f0e8e308e7318ddde57e063"
+  },
+  "launcher_sha256": "2172e3b3de1ef05e3a87a7ffb2648b424cef1f038ad2f55a5582dfa801fd33ea",
+  "reanalyzer_sha256": "9a6464705432c53a81f1e08c5ce3ae41ac152faf27f6d8701def856dc89672f8",
+  "timings": {
+    "1": {
+      "A1": {
+        "ttft_p50_ms": 36.535638500000005,
+        "ttft_p95_ms": 42.60318775,
+        "tpot_p50_ms": 5.588840150793651,
+        "tpot_p95_ms": 5.611397242857143,
+        "output_tok_s": 164.21457223063882,
+        "single_token_gap_p99_ms": 7.712625729999984,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 389.1420495,
+        "e2e_p95_ms": 396.1331054
+      },
+      "B": {
+        "ttft_p50_ms": 34.2623995,
+        "ttft_p95_ms": 39.48669965,
+        "tpot_p50_ms": 4.869509214285714,
+        "tpot_p95_ms": 4.920480511111111,
+        "output_tok_s": 186.88324220715626,
+        "single_token_gap_p99_ms": 6.815423889999998,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 341.99355749999995,
+        "e2e_p95_ms": 347.24422015
+      },
+      "A2": {
+        "ttft_p50_ms": 37.307317499999996,
+        "ttft_p95_ms": 51.955873999999994,
+        "tpot_p50_ms": 5.702231571428571,
+        "tpot_p95_ms": 5.731196533333334,
+        "output_tok_s": 160.35862872663208,
+        "single_token_gap_p99_ms": 7.9983687199999975,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 395.556335,
+        "e2e_p95_ms": 409.26801985
+      }
+    },
+    "2": {
+      "A1": {
+        "ttft_p50_ms": 71.527589,
+        "ttft_p95_ms": 113.54152114999998,
+        "tpot_p50_ms": 5.450683873015873,
+        "tpot_p95_ms": 5.484400891269841,
+        "output_tok_s": 300.2821091766865,
+        "single_token_gap_p99_ms": 7.901354500000004,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 415.8861,
+        "e2e_p95_ms": 458.2181581
+      },
+      "B": {
+        "ttft_p50_ms": 80.8330445,
+        "ttft_p95_ms": 127.92910469999995,
+        "tpot_p50_ms": 5.4942239285714285,
+        "tpot_p95_ms": 5.558060120634921,
+        "output_tok_s": 296.8825094809613,
+        "single_token_gap_p99_ms": 8.377225279999998,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 430.111652,
+        "e2e_p95_ms": 473.19096555
+      },
+      "A2": {
+        "ttft_p50_ms": 67.614079,
+        "ttft_p95_ms": 91.62331565,
+        "tpot_p50_ms": 5.534516206349206,
+        "tpot_p95_ms": 5.57932940079365,
+        "output_tok_s": 303.5804267226644,
+        "single_token_gap_p99_ms": 8.23625163999998,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 416.4622325,
+        "e2e_p95_ms": 440.9906688
+      }
+    },
+    "4": {
+      "A1": {
+        "ttft_p50_ms": 73.9170525,
+        "ttft_p95_ms": 85.4392052,
+        "tpot_p50_ms": 5.646356238095239,
+        "tpot_p95_ms": 5.67770087936508,
+        "output_tok_s": 592.852069671123,
+        "single_token_gap_p99_ms": 7.759892799999991,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 430.386756,
+        "e2e_p95_ms": 440.36141095
+      },
+      "B": {
+        "ttft_p50_ms": 77.0516455,
+        "ttft_p95_ms": 83.02466125,
+        "tpot_p50_ms": 5.653700904761905,
+        "tpot_p95_ms": 5.705577776984127,
+        "output_tok_s": 590.493538874672,
+        "single_token_gap_p99_ms": 7.937469090000027,
+        "gaps_included": 1510,
+        "gaps_omitted": 1,
+        "e2e_p50_ms": 434.4172545,
+        "e2e_p95_ms": 437.81156899999996
+      },
+      "A2": {
+        "ttft_p50_ms": 70.39532650000001,
+        "ttft_p95_ms": 87.902891,
+        "tpot_p50_ms": 5.736624492063492,
+        "tpot_p95_ms": 5.779856172222222,
+        "output_tok_s": 587.0863686572916,
+        "single_token_gap_p99_ms": 7.532984149999997,
+        "gaps_included": 1512,
+        "gaps_omitted": 0,
+        "e2e_p50_ms": 431.70928549999996,
+        "e2e_p95_ms": 449.84979814999997
+      }
+    }
+  },
+  "traces": {
+    "1": {
+      "decode_widths_each_arm": {
+        "1/1": 16
+      },
+      "mixed_steps_each_arm": 0,
+      "pure_decode_tokens_each_arm": 16,
+      "A1_B_A2_scans": [
+        0,
+        16,
+        0
+      ],
+      "A1_B_A2_cuda_graph_launches": [
+        16,
+        32,
+        16
+      ]
+    },
+    "2": {
+      "decode_widths_each_arm": {
+        "2/2": 15,
+        "1/1": 1
+      },
+      "mixed_steps_each_arm": 1,
+      "pure_decode_tokens_each_arm": 31,
+      "A1_B_A2_scans": [
+        0,
+        1,
+        0
+      ],
+      "A1_B_A2_cuda_graph_launches": [
+        16,
+        17,
+        16
+      ]
+    },
+    "4": {
+      "decode_widths_each_arm": {
+        "4/4": 15,
+        "3/3": 1
+      },
+      "mixed_steps_each_arm": 1,
+      "pure_decode_tokens_each_arm": 63,
+      "A1_B_A2_scans": [
+        0,
+        0,
+        0
+      ],
+      "A1_B_A2_cuda_graph_launches": [
+        16,
+        16,
+        16
+      ]
+    },
+    "all_scans_attributed_to_single_decode": true
+  },
+  "token_comparison": {
+    "1": {
+      "identical": 24,
+      "baseline_unstable": [],
+      "candidate_only": []
+    },
+    "2": {
+      "identical": 23,
+      "baseline_unstable": [
+        18
+      ],
+      "candidate_only": []
+    },
+    "4": {
+      "identical": 24,
+      "baseline_unstable": [],
+      "candidate_only": []
+    }
+  }
+}

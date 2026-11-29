@@ -135,3 +135,24 @@ python benchmarks/bench_lm_head_graph_fallback.py --probe-only
 python cloud/make_lm_head_graph_serving_colab.py \
   --output dist/lm_head_graph_serving_colab.py
 ```
+
+### 连续批处理下的适用范围
+
+在同一 T4 和 vLLM 版本上完成 A1 → B → A2 对照。每臂以 1、2、4 路闭环并发分别发送同样的 24 条请求，请求固定为 128 输入 token 和 64 输出 token，共 216 条计时请求。三臂的模型前向均可回放 CUDA Graph，捕获 batch size 1–4。另为每臂、每个并发度采一轮 17 输出 token 的 trace。计时与 trace 分开采集，短 trace 只用于验证实际 batch 宽度和选路。
+
+| 并发 | TPOT P50 A1 → B → A2（ms） | B 对两基线均值 | B 输出吞吐 | 单 token 流式间隔 P99 A1 → B → A2（ms） | B trace 的筛选调用 / 纯 Decode 步 |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 5.589 → 4.870 → 5.702 | −13.75% | 186.88 tok/s（+15.16%） | 7.71 → 6.82 → 8.00 | 16/16 |
+| 2 | 5.451 → 5.494 → 5.535 | +0.03% | 296.88 tok/s（−1.67%） | 7.90 → 8.38 → 8.24 | 1/16 |
+| 4 | 5.646 → 5.654 → 5.737 | −0.66% | 590.49 tok/s（+0.09%） | 7.76 → 7.94 → 7.53 | 0/16 |
+
+双路的 trace 有 15 步同时解码两行，末尾有 1 步解码一行。四路的 trace 有 15 步解码四行、1 步解码三行。17 次 INT8 筛选均来自单行纯 Decode，三臂都观测到多行模型前向的 CUDA Graph 回放。连续批处理使符合单行保护条件的步数锐减，单路收益无法推广到这两组并发。双路 B 的 TTFT P50 为 80.83 ms，高于两次基线的 71.53 和 67.61 ms。单次 A/B/A 提供了复测信号，尚无法将这项差异归因到选路。本表的 P99 是客户端 SSE 到达间隔，排除了相邻任一侧合并多个 token 的间隔，四路 B 共排除 1 个。
+
+三臂有 71/72 组对应请求的完整 token 序列逐条一致。双路中一条请求的 A1 和 A2 已出现差异。对两次基线一致的 71 组请求，B 无新增差异。固定安装目录源码 SHA256 校验通过。
+
+首次解析把筛选 kernel 与 `execute_model` 的 GPU annotation 直接比较，遗漏了其后独立执行的 `sample_tokens`。复核通过 Kineto correlation ID 将 GPU 筛选 kernel 对齐到 CPU 端的 `cudaGraphLaunch`，再关联同一 worker 线程上一轮已结束的模型前向。九份原始 trace 全部复核，计时数据沿用原始记录。 [实测数据、归档路径及校验值](artifacts/lm_head_screen_20261118/graph_concurrency_t4_20261129.json)
+
+```bash
+python cloud/make_lm_head_graph_serving_colab.py --concurrency \
+  --output dist/lm_head_graph_concurrency_colab.py
+```

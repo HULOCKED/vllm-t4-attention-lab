@@ -12,10 +12,18 @@ from make_serving_stage1_colab import FILES, ROOT
 WORKLOAD = 'results/artifacts/decode_lookup_20261118/lookup_workload.json'
 
 
-def build(smoke):
+def build(smoke, concurrency=False):
     sources = (*FILES, WORKLOAD,
                'benchmarks/qwen_mma_serving.py', 'benchmarks/lm_head_graph_serving.py',
                'benchmarks/bench_lm_head_screen.py', 'benchmarks/bench_lm_head_triton.py')
+    entry = 'benchmarks/lm_head_graph_serving.py'
+    extra = ['--workload', WORKLOAD]
+    if concurrency:
+        entry = 'benchmarks/lm_head_graph_concurrency.py'
+        sources += (entry,)
+        extra = ['--count', '4'] if smoke else []
+    elif smoke:
+        extra.append('--smoke')
     bundle = {}
     for name in sources:
         data = (ROOT / name).read_bytes()
@@ -44,19 +52,22 @@ if not python.is_file():
     installer = root / 'cloud/install_upstream_wheel_colab.py'
     exec(compile(installer.read_bytes(), str(installer), 'exec'), {{'__name__': '__main__'}})
 output = root / 'serving'
-command = [str(python), '-u', str(root / 'benchmarks/lm_head_graph_serving.py'),
-           '--workload', str(root / {WORKLOAD!r}), '--output', str(output)]
-if {smoke!r}:
-    command.append('--smoke')
+extra = [str(root / value) if value == {WORKLOAD!r} else value for value in {extra!r}]
+command = [str(python), '-u', str(root / {entry!r}), '--output', str(output), *extra]
 print('LM_HEAD_GRAPH_SERVING_STARTED', output, flush=True)
 try:
-    subprocess.run(command, check=True)
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, bufsize=1) as run:
+        for line in run.stdout:
+            print(line, end='', flush=True)
+        if run.wait():
+            raise subprocess.CalledProcessError(run.returncode, command)
 finally:
     report = output / 'report.json'
     if report.is_file():
         result = json.loads(report.read_text(encoding='utf-8'))
         for data in result.get('arms', {{}}).values():
-            data['protected'].pop('top_logprobs', None)
+            data.get('protected', {{}}).pop('top_logprobs', None)
         print('LM_HEAD_GRAPH_SERVING_EVIDENCE', json.dumps(result), flush=True)
     archive = output.with_suffix('.zip')
     if archive.is_file():
@@ -69,8 +80,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--concurrency', action='store_true')
     args = parser.parse_args()
-    source = build(args.smoke)
+    source = build(args.smoke, args.concurrency)
     compile(source, str(args.output), 'exec')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(source.encode('utf-8'))
