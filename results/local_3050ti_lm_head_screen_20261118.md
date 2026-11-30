@@ -228,3 +228,19 @@ python benchmarks/probe_lm_head_narrow_boundary.py --snapshot dist/qwen05b_snaps
   --batch-report /path/to/lm_head_batch_screen_t4_B.json \
   --output dist/lm_head_narrow_boundary.json
 ```
+
+### 多行 Decode 专项验收（2026-11-30）
+
+验收决定是**保留服务中已经验证过的单行贪心快路径，多行继续走原版 FP16 GEMM，实验原型归档**。以下是用仓库里的 T4 逐轮汇总重新核算的决定依据。独立算子计时涵盖输出投影、argmax 和实际触发的回退。服务结果来自单独的连续批处理 A/B/A。
+
+| 范围 | 实验证据 | 结论 |
+|---|---|---|
+| 单行服务 | 固定负载 P50 TPOT 下降 13.75%，输出吞吐提高 15.16% | 保留有条件的单行快路径 |
+| 双行原型 | 收紧界后回退从 12/128 降至 5/128。相对同轮 FP16，P50 为 1.098 vs 1.147 ms，P95 为 1.137 vs 1.156 ms，P99 为 2.258 vs 1.166 ms | 回退仍需先筛选再做完整 FP16，尾延迟约为基线的 1.94 倍 |
+| 四行原型 | 收紧界后 P50 为 1.869 vs 1.165 ms，P95 为 3.024 vs 1.174 ms | 原版整批 FP16 在常态和尾部都更快 |
+| 两列窄投影 | T4 上 2560 个特意构造的舍入边界样本中有 13 个 token ID 偏差 | 保持原词表宽度和批形状的 FP16 回退语义 |
+| 整数打包归约 | 认证决策一致，双行 P99 从 A1/A2 的 2.218/2.238 ms 升至 2.278 ms | 保留分开归约作为原型对照 |
+
+已有的并发服务 A/B/A 使用的是受保护的单行实现。双路和四路的输出吞吐变化分别为 −1.67% 和 +0.09%。双行与四行的候选性能数据来自 8 条提示词生成的 256 个 Decode 激活。这次验收复核的是已归档结果及其计算口径，逐样本的 Colab 路径和校验值见各数据文件。
+
+以后恢复本专项时，以独立提示词上的逐 token 一致、双行 P99 和四行 P50 对照为验收项。候选通过独立算子验收后，再在同一服务配置下测并发 A/B/A。 [服务并发数据](artifacts/lm_head_screen_20261118/graph_concurrency_t4_20261129.json) · [尾延迟数据](artifacts/lm_head_screen_20261118/batch_tail_t4_20261129.json) · [数值反例与归约对照](artifacts/lm_head_screen_20261118/batch_narrow_packed_t4_20261129.json)
