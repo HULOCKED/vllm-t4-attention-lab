@@ -1,8 +1,17 @@
-# vLLM T4 Attention 性能分析与 Triton 优化
+# vLLM 在 Tesla T4 上的性能分析与优化
 
-从真实 vLLM 推理 profiling 出发，在 Tesla T4 上实现有适用条件的 Triton Attention 线程束策略，并用正确性、单算子、真实服务及编译指令建立可复核的证据链。
+在 Tesla T4 上分析 vLLM 的 Prefill、Decode 和混跑调度。通过 CUDA trace 定位瓶颈，用逐 token 对照、算子计时和服务 A/B/A 验证 Triton 与 CUDA Graph 优化。
 
-核心实验初版已推送到 [HULOCKED/vllm-t4-attention-lab](https://github.com/HULOCKED/vllm-t4-attention-lab)。当前产出是个人项目与实验补丁，尚未提交或合并上游 PR。
+本仓库保存个人实验代码、复现脚本、性能报告和提交历史。
+
+## 最新实验结果
+
+| 实验 | T4 实测结果与适用范围 | 报告 |
+|---|---|---|
+| 单路 Decode LM Head | 贪心采样的 INT8 筛选配合 CUDA Graph 条件回退。固定输入服务压测中，P50 TPOT 下降 **13.75%**，输出吞吐提高 **15.16%**。 | [服务 A/B/A](results/local_3050ti_lm_head_screen_20261118.md#连续批处理下的适用范围) |
+| 多行 Decode LM Head | 双行原型把回退从 12/128 批降到 5/128 批，P99 仍为原版的 **1.94 倍**。四行原型的中位耗时也高于基线，服务沿用原版批量 FP16 GEMM。 | [多行专项验收](results/local_3050ti_lm_head_screen_20261118.md#多行-decode-专项验收2026-11-30) |
+| Decode RoPE 与分页 KV 写入融合 | 服务 trace 中，该段的 GPU 中位耗时下降 **44.85%**，三臂生成序列逐 token 一致。 | [融合实测](results/t4_rope_kv_decode_20261121.md) |
+| 长 Prefill Attention | 512、964、2001 输入 token 的 HTTP 中位延迟分别下降 **14.4%、22.7%、28.7%**。 | [Attention 服务验证](results/t4_attention_upstream_e2e_20261103_summary.md) |
 
 ## 先看什么
 
@@ -58,7 +67,7 @@ python scripts/verify_project_evidence.py
 
 GPU完整单元格及其前置条件见[复现入口](docs/project_guide.md)。重新审计已有数据与在新GPU会话复现实验是两件事。
 
-## 已验证范围与下一步
+## Attention 验证范围与下一步
 
 模型输出检查覆盖token ID与选中token logprob，以及16-token decode smoke；不是全词表logits或完整质量评测。服务trace核对了128/64/128线程的真实启动配置；源码还原及异常日志保存在证据中。没有完成官方完整回归矩阵、所有split-K/chunked-prefill路由、跨GPU或并发性能验证。
 
